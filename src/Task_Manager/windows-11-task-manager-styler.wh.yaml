@@ -1,0 +1,50 @@
+# declare var: key = value
+# use     var: key:=$value
+# Margin=←,↑,→,↓
+styleConstants:
+  - //ColDef=<ColumnDefinitionCollection><ColumnDefinition Width="180"/><ColumnDefinition Width="*"/></ColumnDefinitionCollection>
+  - //SubTitleCol=#DD000000
+  - //SubTitleFontSz=14
+  - //SubTitleMrg=15,0,0,0
+  - //ListItem_Hmin=24
+  - //ListItem_H=34
+  - //Icon_Margin=0,0,8,0
+controlStyles:
+  # Search bar
+  - target: ScrollViewer > ScrollContentPresenter > Border > TaskManagerApp.FilterControl > Grid#FilterControl_FilterViewGrid > TaskManagerApp.FocusProxyButton#FilterControl_AutoSuggestBoxProxyButton > Grid > ContentPresenter#ProxyContainer > AutoSuggestBox#FilterControl_AutoSuggestBox > Grid#LayoutRoot > TextBox#TextBox > Grid > ScrollViewer#ContentElement
+    styles:
+      - Margin=0,0,0,0 #≝?
+      - Padding=0,0,0,0 #≝null
+  - target: ScrollViewer > ScrollContentPresenter > Border > TaskManagerApp.FilterControl > Grid#FilterControl_FilterViewGrid > TaskManagerApp.FocusProxyButton#FilterControl_AutoSuggestBoxProxyButton > Grid > ContentPresenter#ProxyContainer > AutoSuggestBox#FilterControl_AutoSuggestBox > Grid#LayoutRoot > TextBox#TextBox > Grid > TextBlock#PlaceholderTextContentPresenter
+    styles:
+      - Margin=0,0,0,0 #≝null
+      - Padding=0,0,0,0 #≝null
+      - VerticalAlignment=1 #≝3
+      - Text="Name ¦ Publisher ¦ PID" #≝Type a name, publisher, or PID to search
+  - target: ScrollViewer > ScrollContentPresenter > Border > TaskManagerApp.FilterControl > Grid#FilterControl_FilterViewGrid > TaskManagerApp.FocusProxyButton#FilterControl_AutoSuggestBoxProxyButton > Grid > ContentPresenter#ProxyContainer > AutoSuggestBox#FilterControl_AutoSuggestBox > Grid#LayoutRoot > TextBox#TextBox > Grid > ScrollViewer#ContentElement
+    styles:
+      - ExtentHeight=24 #≝32
+      - ViewportHeight=24 #≝32
+  - target: ScrollViewer > ScrollContentPresenter > Border > TaskManagerApp.FilterControl > Grid#FilterControl_FilterViewGrid > TaskManagerApp.FocusProxyButton#FilterControl_AutoSuggestBoxProxyButton > Grid > ContentPresenter#ProxyContainer > AutoSuggestBox#FilterControl_AutoSuggestBox > Grid#LayoutRoot > TextBox#TextBox > Grid > Border#BorderElement
+    styles:
+      - Height=16 #≝Auto 32
+      - CornerRadius=0 #≝?
+  # icon
+  - target: ScrollViewer > ScrollContentPresenter > Border > TaskManagerApp.FilterControl > Grid#FilterControl_FilterViewGrid > TaskManagerApp.FocusProxyButton#FilterControl_AutoSuggestBoxProxyButton > Grid > ContentPresenter#ProxyContainer > AutoSuggestBox#FilterControl_AutoSuggestBox > Grid#LayoutRoot > TextBox#TextBox > Grid > Button#QueryButton
+    styles:
+      - Margin=0,0,0,0 #≝4,0,0,0
+      - Padding=0,0,0,0 #≝0,0,-2,0
+      - Width=16 #≝32
+      - Height=16 #≝32
+  - target: ScrollViewer > ScrollContentPresenter > Border > TaskManagerApp.FilterControl > Grid#FilterControl_FilterViewGrid > TaskManagerApp.FocusProxyButton#FilterControl_AutoSuggestBoxProxyButton > Grid > ContentPresenter#ProxyContainer > AutoSuggestBox#FilterControl_AutoSuggestBox > Grid#LayoutRoot > TextBox#TextBox > Grid > Button#QueryButton > ContentPresenter#ContentPresenter
+    styles:
+      - Margin=0,0,0,0 #≝1,3,1,3
+  - target: ScrollViewer > ScrollContentPresenter > Border > TaskManagerApp.FilterControl > Grid#FilterControl_FilterViewGrid > TaskManagerApp.FocusProxyButton#FilterControl_AutoSuggestBoxProxyButton > Grid > ContentPresenter#ProxyContainer > AutoSuggestBox#FilterControl_AutoSuggestBox > Grid#LayoutRoot > TextBox#TextBox > Grid > Button#DeleteButton
+    styles:
+      - Width=16 #≝24
+  - target: ScrollViewer > ScrollContentPresenter > Border > TaskManagerApp.FilterControl > Grid#FilterControl_FilterViewGrid > TaskManagerApp.FocusProxyButton#FilterControl_AutoSuggestBoxProxyButton > Grid > ContentPresenter#ProxyContainer > AutoSuggestBox#FilterControl_AutoSuggestBox > Grid#LayoutRoot > TextBox#TextBox > Grid > Button#DeleteButton > Grid#ButtonLayoutGrid
+    styles:
+      - Margin=0,0,0,0 #≝8,6,8,6
+  - target: ScrollViewer > ScrollContentPresenter > Border > TaskManagerApp.FilterControl > Grid#FilterControl_FilterViewGrid > TaskManagerApp.FocusProxyButton#FilterControl_AutoSuggestBoxProxyButton > Grid > ContentPresenter#ProxyContainer > AutoSuggestBox#FilterControl_AutoSuggestBox > Grid#LayoutRoot > TextBox#TextBox
+    styles:
+      - MinHeight=16 #≝32
