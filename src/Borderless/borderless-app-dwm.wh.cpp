@@ -141,20 +141,20 @@ struct dwm_Col_Val   	{float r,g,b,a 	;};
 struct borderStateCol	{              	//
   dwm_Col_Val        	light          	;
   dwm_Col_Val        	dark           	;};
-struct borderCatSet  	{              	//
+struct borderCfgCat  	{              	//
   bool               	enabled        	;
   bool               	enableUnfocused	;
   borderStateCol     	focused        	;
   borderStateCol     	focused0       	;};
-struct BorderSettings	{
-  borderCatSet       	normal     	;
-  borderCatSet       	maximized  	;
-  borderCatSet       	contextMenu	;
-  borderCatSet       	tooltip    	;
+struct borderCfg     	{
+  borderCfgCat       	normal     	;
+  borderCfgCat       	maximized  	;
+  borderCfgCat       	contextMenu	;
+  borderCfgCat       	tooltip    	;
 };
 
-SRWLOCK g_SettingsLock = SRWLOCK_INIT;
-BorderSettings g_Settings = {};
+SRWLOCK g_CfgLock = SRWLOCK_INIT;
+borderCfg g_Cfg = {};
 enum class WindowKind {
   Unknown,
   Pending,
@@ -276,14 +276,14 @@ static int ScoreWindowMatch(HWND hwnd, const RECT& borderRect) {
   else if (dw <= 50 && dh <= 50) score +=  50;
   else score += 10;
   LONG_PTR style  	= GetWindowLongPtrW(hwnd, GWL_STYLE  );
-  LONG_PTR exStyle	= GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+  LONG_PTR styleEx	= GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
   bool iconic     	= IsIconic(hwnd);
   HWND owner      	= GetWindow(hwnd, GW_OWNER);
   score += 35;
-  if (!iconic                   	) score	+= 10;
-  if (owner                     	) score	+= 12;
-  if (exStyle & WS_EX_TOOLWINDOW	) score	+= 12;
-  if (!(style & WS_CHILD)       	) score	+=  8;
+  if (!iconic                     	) score	+= 10;
+  if ( owner                      	) score	+= 12;
+  if (  styleEx & WS_EX_TOOLWINDOW	) score	+= 12;
+  if (!(style   & WS_CHILD)       	) score	+=  8;
 
   wchar_t      clsNm[256];     clsNm[0]=L'\0';     clsNm[255]=L'\0';            GetClassNameW(hwnd ,     clsNm,255);
   wchar_t ownerClsNm[256];ownerClsNm[0]=L'\0';ownerClsNm[255]=L'\0'; if (owner) GetClassNameW(owner,ownerClsNm,255);
@@ -428,14 +428,14 @@ WindowKind CheckWindowCache(void* pThis, const RECT& rect, HWND* outHwnd) {
   return result.kind;
 }
 
-long WINAPI SetBorderParameters_Hook(
-  void*	pThis,
-  const	RECT& borderRect,
-  float	cornerRadius,
-  int  	dpi,
-  const	dwm_Col_Val& color,
-  int  	borderStyle,
-  int  	shadowStyle) {
+long WINAPI SetBorderParameters_Hook(void* pThis,
+  const	RECT&       	borderRect  	,
+  float	            	cornerRadius	,
+  int  	            	dpi         	,
+  const	dwm_Col_Val&	color       	,
+  int  	            	borderStyle 	,
+  int  	            	shadowStyle)
+  {
   if (g_ModUnloading) return SetBorderParameters_Orig(pThis, borderRect, cornerRadius, dpi, color, borderStyle, shadowStyle);
   HWND hwnd = NULL;
   WindowKind popupKind = CheckWindowCache(pThis, borderRect, &hwnd);
@@ -446,55 +446,47 @@ long WINAPI SetBorderParameters_Hook(
   if (hwnd && popupKind == WindowKind::Normal) {isFocused = (hwnd == GetForegroundWindow());}
   dwm_Col_Val effectiveColor = color;
 
-  AcquireSRWLockShared(&g_SettingsLock);
+  AcquireSRWLockShared(&g_CfgLock);
 
-  borderCatSet* cat = nullptr;
-  if (popupKind == WindowKind::ContextMenu) cat = &g_Settings.contextMenu;
-  else if (popupKind == WindowKind::Tooltip) cat = &g_Settings.tooltip;
-  else if (color.a <= 0.001f) cat = &g_Settings.maximized;
-  else cat = &g_Settings.normal;
+  borderCfgCat* cat = nullptr;
+  if (popupKind == WindowKind::ContextMenu) cat = &g_Cfg.contextMenu;
+  else if (popupKind == WindowKind::Tooltip) cat = &g_Cfg.tooltip;
+  else if (color.a <= 0.001f) cat = &g_Cfg.maximized;
+  else cat = &g_Cfg.normal;
   if (cat->enabled) {
     borderStateCol* stateColors = (cat->enableUnfocused && !isFocused) ? &cat->focused0 : &cat->focused;
     effectiveColor = isDarkTheme ? stateColors->dark : stateColors->light;
   }
 
-  ReleaseSRWLockShared(&g_SettingsLock);
+  ReleaseSRWLockShared(&g_CfgLock);
 
   return SetBorderParameters_Orig(pThis, borderRect, cornerRadius, dpi, effectiveColor, borderStyle, shadowStyle);
 }
 
 #define LOAD_COLOR_STATE(prefix, state, out) \
-  { \
-    PCWSTR hexLight = Wh_GetStringSetting(prefix L"." state L"color"); \
-    out.light = MakeColorFromHEX(hexLight); \
-    Wh_FreeStringSetting(hexLight); \
-    PCWSTR hexDark = Wh_GetStringSetting(prefix L"." state L"dark_color"); \
-    out.dark = MakeColorFromHEX(hexDark); \
-    Wh_FreeStringSetting(hexDark); \
+  { PCWSTR hexLight = Wh_GetStringSetting(prefix L"." state L"color"); \
+    out.light       = MakeColorFromHEX   (hexLight); Wh_FreeStringSetting(hexLight); \
+    PCWSTR hexDark  = Wh_GetStringSetting(prefix L"." state L"dark_color"); \
+    out.dark        = MakeColorFromHEX   (hexDark ); Wh_FreeStringSetting(hexDark ); \
   }
 
 #define LOAD_CATEGORY_WITH_FOCUS(prefix, field, enable_key) \
-  newSettings.field.enabled = Wh_GetIntSetting(prefix L"." enable_key) != 0; \
-  newSettings.field.enableUnfocused = Wh_GetIntSetting(prefix L".enable_unfocused") != 0; \
-  LOAD_COLOR_STATE(prefix, L"", newSettings.field.focused); \
-  LOAD_COLOR_STATE(prefix, L"unfocused_", newSettings.field.focused0)
+  newCfg.field.enabled         = Wh_GetIntSetting(prefix L"." enable_key     ) != 0; \
+  newCfg.field.enableUnfocused = Wh_GetIntSetting(prefix L".enable_unfocused") != 0; \
+  LOAD_COLOR_STATE(prefix, L""          , newCfg.field.focused ); \
+  LOAD_COLOR_STATE(prefix, L"unfocused_", newCfg.field.focused0)
+#define LOAD_CATEGORY_SIMPLE(    prefix, field, enable_key) \
+  newCfg.field.enabled         = Wh_GetIntSetting(prefix L"." enable_key) != 0; \
+  newCfg.field.enableUnfocused = false; \
+  LOAD_COLOR_STATE(prefix, L""          , newCfg.field.focused )
 
-#define LOAD_CATEGORY_SIMPLE(prefix, field, enable_key) \
-  newSettings.field.enabled = Wh_GetIntSetting(prefix L"." enable_key) != 0; \
-  newSettings.field.enableUnfocused = false; \
-  LOAD_COLOR_STATE(prefix, L"", newSettings.field.focused)
-
-void LoadSettings() {
-  BorderSettings newSettings;
-  LOAD_CATEGORY_WITH_FOCUS(L"normal_window_border", normal, L"enable_custom_border");
-  LOAD_CATEGORY_WITH_FOCUS(L"maximized_window_border", maximized, L"show_custom_border");
-
-  LOAD_CATEGORY_SIMPLE(L"context_menu_border", contextMenu, L"enable_custom_border");
-  LOAD_CATEGORY_SIMPLE(L"tooltip_border", tooltip, L"enable_custom_border");
-
-  AcquireSRWLockExclusive(&g_SettingsLock);
-  g_Settings = newSettings;
-  ReleaseSRWLockExclusive(&g_SettingsLock);
+void LoadCfg() { borderCfg newCfg;
+  LOAD_CATEGORY_WITH_FOCUS	(L"normal_window_border"   	, normal     	, L"enable_custom_border"	);
+  LOAD_CATEGORY_WITH_FOCUS	(L"maximized_window_border"	, maximized  	, L"show_custom_border"  	);
+  LOAD_CATEGORY_SIMPLE    	(L"context_menu_border"    	, contextMenu	, L"enable_custom_border"	);
+  LOAD_CATEGORY_SIMPLE    	(L"tooltip_border"         	, tooltip    	, L"enable_custom_border"	);
+  AcquireSRWLockExclusive(&g_CfgLock); g_Cfg = newCfg;
+  ReleaseSRWLockExclusive(&g_CfgLock);
 }
 
 BOOL Wh_ModInit() { g_ModUnloading = false;
@@ -519,7 +511,7 @@ BOOL Wh_ModInit() { g_ModUnloading = false;
     return TRUE;
   }
   Wh_Log(L"[DWM Hook] Initializing Custom Translucent Borders...");
-  LoadSettings();
+  LoadCfg();
 
   HMODULE udwm = LoadLibraryW(L"uDWM.dll");
   if (!udwm) return FALSE;
@@ -541,7 +533,7 @@ BOOL Wh_ModInit() { g_ModUnloading = false;
 }
 
 void Wh_ModSettingsChanged() {
-  if (!IsExplorerProcess()) { LoadSettings(); PostMessageW(HWND_BROADCAST,WM_DWMCOLORIZATIONCOLORCHANGED,0,0); }
+  if (!IsExplorerProcess()) {LoadCfg(); PostMessageW(HWND_BROADCAST,WM_DWMCOLORIZATIONCOLORCHANGED,0,0); }
 }
 
 void Wh_ModUninit() { g_ModUnloading = true;
