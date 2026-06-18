@@ -13,11 +13,74 @@
 // ==/WindhawkMod==
 
 // ==WindhawkModReadme==
-/*...*/
+/*
+## Window Border Removal
+
+A mod that allows you to remove the borders/captions for all windows, classic menus and tooltips
+
+## ⚠ Important usage note ⚠
+
+This mod needs to hook into `dwm.exe` to work. Please navigate to Windhawk's Settings > Advanced settings > More advanced settings > Process inclusion list, and make sure that `dwm.exe` is in the list.
+
+---
+(based on https://windhawk.net/mods/window-border-customizer)
+*/
 // ==/WindhawkModReadme==
 
 // ==WindhawkModSettings==
-/*...*/
+/*
+- normal_window_border:
+    - enable_custom_border: true
+      $name: Enable custom border for normal windows
+      $description: If disabled, normal non-maximized windows keep the stock border behavior.
+    - color: "#80FFFFFF"
+      $name: Light Color
+      $description: 'ARGB hex format (e.g. #80FFFFFF) or `accent`'
+    - dark_color: "#80202020"
+      $name: Dark Color
+      $description: 'Used when window is in Dark Mode.'
+    - enable_unfocused: false
+      $name: Enable Unfocused Window Colors
+      $description: Apply distinct colors when the window loses focus.
+    - unfocused_color: "#80C8C8C8"
+      $name: Unfocused Light Color
+    - unfocused_dark_color: "#80141414"
+      $name: Unfocused Dark Color
+  $name: Normal window border
+
+- maximized_window_border:
+    - show_custom_border: false
+      $name: Show custom border when maximized
+    - color: "#80FFFFFF"
+      $name: Light Color
+    - dark_color: "#80202020"
+      $name: Dark Color
+    - enable_unfocused: false
+      $name: Enable Unfocused Window Colors
+    - unfocused_color: "#80C8C8C8"
+      $name: Unfocused Light Color
+    - unfocused_dark_color: "#80141414"
+      $name: Unfocused Dark Color
+  $name: Maximized window border
+
+- context_menu_border:
+    - enable_custom_border: false
+      $name: Enable custom border for context menus
+    - color: "#80FFFFFF"
+      $name: Light Color
+    - dark_color: "#80202020"
+      $name: Dark Color
+  $name: Context menu border
+
+- tooltip_border:
+    - enable_custom_border: false
+      $name: Enable custom border for tooltips
+    - color: "#80FFFFFF"
+      $name: Light Color
+    - dark_color: "#80202020"
+      $name: Dark Color
+  $name: Tooltip border
+*/
 // ==/WindhawkModSettings==
 
 #include <windhawk_api.h>
