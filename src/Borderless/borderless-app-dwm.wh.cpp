@@ -346,6 +346,32 @@ long WINAPI SetBorderParameters_Hook(void* pThis,
   HWND hwnd = NULL;
   WindowKind popupKind = CheckWindowCache(pThis, borderRect, &hwnd);
 
+  // todo: delete log. Class match is case sensitive
+  if (hwnd) {
+    // todo: limit to setting only once per window launch instead of here every time you switch
+    wchar_t clsNm[256]; clsNm[0]=L'\0'; clsNm[255]=L'\0'; GetClassNameW(hwnd, clsNm, 255);
+    Wh_Log(L"ClassifyWindow: clsNm of bestHwnd=%s", clsNm);
+    // auto borderlessStyle = WS_POPUP | WS_THICKFRAME | WS_CAPTION | WS_SYSMENU | WS_MAXIMIZEBOX | WS_MINIMIZEBOX | WS_VISIBLE;
+    // auto borderlessStyle = WS_POPUP | WS_SYSMENU | WS_MAXIMIZEBOX | WS_MINIMIZEBOX | WS_VISIBLE;
+    auto ws_Borderless = WS_CAPTION | WS_SIZEBOX;
+   // WS_Borderless := WS_CAPTION | WS_SIZEBOX ; BitwiseOR (logical inclusive OR)
+     // WS_SIZEBOX 0x00040000L ≝ WS_THICKFRAME
+     // WS_CAPTION 0x00C00000L
+     // https://learn.microsoft.com/en-us/windows/win32/winmsg/window-styles
+    if        (clsNm[0]==L'P') {if (!wcscmp(clsNm,L"PX_WINDOW_CLASS" )) {
+      // todo: before applying test if it actually has the style
+      Wh_Log(L"Sublime Text? PX_WINDOW_CLASS, applying borderlessStyle");
+      LONG_PTR style  	= GetWindowLongPtrW(hwnd, GWL_STYLE  );
+      LONG_PTR styleEx	= GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+      style &= ~ws_Borderless;
+      // HWND hwnd = CreateWindowExW(0, wc.lpszClassName, L"窗口标题", borderlessStyle, CW_USEDEFAULT, CW_USEDEFAULT, 1800, 1100, nullptr, nullptr, nullptr, nullptr);
+      SetWindowLongPtrW(hwnd, GWL_STYLE, style);
+    }};
+    // todo:↓ only do that if process match is enabled
+    DWORD wPid = 0; GetWindowThreadProcessId(hwnd, &wPid);
+    if (!wPid) {Wh_Log(L"ClassifyWindow: PID of bestHwnd=%d",wPid);}; //todo handle error
+  } else {      Wh_Log(L"ClassifyWindow:            hwnd=%d",hwnd);};
+
   dwm_Col_Val effectiveColor = color;
 
   AcquireSRWLockShared(&g_CfgLock);
