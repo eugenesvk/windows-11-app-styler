@@ -29,40 +29,6 @@ This mod needs to hook into `dwm.exe` to work. Please navigate to Windhawk's Set
 
 // ==WindhawkModSettings==
 /*
-- normal_window_border:
-    - enable_custom_border: true
-      $name: Enable custom border for normal windows
-      $description: If disabled, normal non-maximized windows keep the stock border behavior.
-    - color: "#80FFFFFF"
-      $name: Light Color
-      $description: 'ARGB hex format (e.g. #80FFFFFF) or `accent`'
-    - dark_color: "#80202020"
-      $name: Dark Color
-      $description: 'Used when window is in Dark Mode.'
-    - enable_unfocused: false
-      $name: Enable Unfocused Window Colors
-      $description: Apply distinct colors when the window loses focus.
-    - unfocused_color: "#80C8C8C8"
-      $name: Unfocused Light Color
-    - unfocused_dark_color: "#80141414"
-      $name: Unfocused Dark Color
-  $name: Normal window border
-
-- maximized_window_border:
-    - show_custom_border: false
-      $name: Show custom border when maximized
-    - color: "#80FFFFFF"
-      $name: Light Color
-    - dark_color: "#80202020"
-      $name: Dark Color
-    - enable_unfocused: false
-      $name: Enable Unfocused Window Colors
-    - unfocused_color: "#80C8C8C8"
-      $name: Unfocused Light Color
-    - unfocused_dark_color: "#80141414"
-      $name: Unfocused Dark Color
-  $name: Maximized window border
-
 - context_menu_border:
     - enable_custom_border: false
       $name: Enable custom border for context menus
@@ -72,14 +38,6 @@ This mod needs to hook into `dwm.exe` to work. Please navigate to Windhawk's Set
       $name: Dark Color
   $name: Context menu border
 
-- tooltip_border:
-    - enable_custom_border: false
-      $name: Enable custom border for tooltips
-    - color: "#80FFFFFF"
-      $name: Light Color
-    - dark_color: "#80202020"
-      $name: Dark Color
-  $name: Tooltip border
 */
 // ==/WindhawkModSettings==
 
@@ -93,7 +51,6 @@ This mod needs to hook into `dwm.exe` to work. Please navigate to Windhawk's Set
 
 #define SHARED_SECTION __attribute__((section(".shared")))
 asm(".section .shared,\"dws\"\n");
-volatile LONG g_isDarkTheme SHARED_SECTION = 0;
 volatile LONG g_explorerPID SHARED_SECTION = 0;
 volatile LONG g_crashStrikes SHARED_SECTION = 0;
 
@@ -114,18 +71,7 @@ bool IsExplorerProcess() {
 // --- EXPLORER THEME PUBLISHER ---
 DWORD WINAPI ExplorerThemeWorker(LPVOID lpParam) {
   HMODULE hUxTheme = LoadLibraryW(L"uxtheme.dll");
-  using ShouldAppsUseDarkMode_t = bool (WINAPI *)();
-  ShouldAppsUseDarkMode_t ShouldAppsUseDarkMode = nullptr;
-  if (hUxTheme) {
-    ShouldAppsUseDarkMode = (ShouldAppsUseDarkMode_t)GetProcAddress(hUxTheme, MAKEINTRESOURCEA(132));
-  }
   while (true) {
-    if (ShouldAppsUseDarkMode) {
-      LONG darkState	= ShouldAppsUseDarkMode() ? 1 : 0;
-      LONG oldState 	= InterlockedExchange(&g_isDarkTheme, darkState);
-      if (oldState != darkState) {PostMessageW(HWND_BROADCAST,WM_DWMCOLORIZATIONCOLORCHANGED,0,0);}
-    }
-
     DWORD waitRes = MsgWaitForMultipleObjects(1, &g_hStopEvent, FALSE, 500, QS_ALLINPUT);
     if        (waitRes == WAIT_OBJECT_0    	) { break;
     } else if (waitRes == WAIT_OBJECT_0 + 1	) { MSG msg;
@@ -137,15 +83,13 @@ DWORD WINAPI ExplorerThemeWorker(LPVOID lpParam) {
 }
 
 // --- DWM ENGINE ---
-struct dwm_Col_Val   	{float r,g,b,a 	;};
-struct borderStateCol	{              	//
-  dwm_Col_Val        	light          	;
-  dwm_Col_Val        	dark           	;};
-struct borderCfgCat  	{              	//
-  bool               	enabled        	;
-  bool               	enableUnfocused	;
-  borderStateCol     	focused        	;
-  borderStateCol     	focused0       	;};
+struct dwm_Col_Val   	{float r,g,b,a	;};
+struct borderStateCol	{             	//
+  dwm_Col_Val        	light         	;
+  dwm_Col_Val        	dark          	;};
+struct borderCfgCat  	{             	//
+  bool               	is_on         	;
+  borderStateCol     	focused       	;};
 struct borderCfg     	{
   borderCfgCat       	normal     	;
   borderCfgCat       	maximized  	;
@@ -174,42 +118,6 @@ SRWLOCK g_EnumLock = SRWLOCK_INIT;
 
 std::atomic<bool> g_ModUnloading = false;
 std::atomic<ULONGLONG> g_LastEnumTick{0};
-static dwm_Col_Val MakeColorFromHEX(PCWSTR hex) {
-  dwm_Col_Val color = {1.0f, 1.0f, 1.0f, 1.0f};
-  if (!hex) return color;
-  if (_wcsicmp(hex, L"accent") == 0) {
-    DWORD colorizationColor = 0;
-    BOOL opaqueBlend = FALSE;
-    HMODULE hDwmApi = LoadLibraryW(L"dwmapi.dll");
-    if (hDwmApi) {
-      typedef HRESULT(WINAPI *DwmGetColorizationColor_t)(DWORD*, BOOL*);
-      DwmGetColorizationColor_t pDwmGetColorizationColor =
-        (  DwmGetColorizationColor_t)GetProcAddress(hDwmApi, "DwmGetColorizationColor");
-      if (pDwmGetColorizationColor && SUCCEEDED(pDwmGetColorizationColor(&colorizationColor, &opaqueBlend))) {
-        color.a    	= ((colorizationColor >> 24) & 0xFF) / 255.0f;
-        if (color.a	<= 0.0f) {
-        color.a    	=                              1.0f  / 255.0f;}
-        color.r    	= ((colorizationColor >> 16) & 0xFF) / 255.0f;
-        color.g    	= ((colorizationColor >>  8) & 0xFF) / 255.0f;
-        color.b    	= ( colorizationColor        & 0xFF) / 255.0f;
-      }
-      FreeLibrary(hDwmApi);
-    }
-    return color;
-  }
-
-  if (hex[0] == L'#') hex++;
-  unsigned int argb = 0;
-  if (swscanf(hex, L"%08X", &argb) == 1) {
-    color.a    	= ((argb >> 24) & 0xFF) / 255.0f;
-    if (color.a	<= 0.0f) {
-    color.a    	=                 1.0f  / 255.0f;}
-    color.r    	= ((argb >> 16) & 0xFF) / 255.0f;
-    color.g    	= ((argb >>  8) & 0xFF) / 255.0f;
-    color.b    	= ( argb        & 0xFF) / 255.0f;
-  }
-  return color;
-}
 
 bool HasDwminitWarningInLastMinute() {
   const WCHAR* queryPath	= L"Application";
@@ -274,11 +182,11 @@ static int ScoreWindowMatch(HWND hwnd, const RECT& borderRect) {
   if      (dw <=  4 && dh <=  4) score += 150;
   else if (dw <= 15 && dh <= 15) score += 100;
   else if (dw <= 50 && dh <= 50) score +=  50;
-  else score += 10;
+  else                           score +=  10;
   LONG_PTR style  	= GetWindowLongPtrW(hwnd, GWL_STYLE  );
   LONG_PTR styleEx	= GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
-  bool iconic     	= IsIconic(hwnd);
-  HWND owner      	= GetWindow(hwnd, GW_OWNER);
+  bool iconic     	= IsIconic         (hwnd             );
+  HWND owner      	= GetWindow        (hwnd, GW_OWNER   );
   score += 35;
   if (!iconic                     	) score	+= 10;
   if ( owner                      	) score	+= 12;
@@ -322,9 +230,7 @@ static WindowClassification ClassifyWindow(const RECT& borderRect) {
   EnumWindows(EnumWindowsProc, reinterpret_cast<LPARAM>(&ctx));
 
   if (!ctx.bestHwnd) return {WindowKind::Normal, nullptr};
-
-  wchar_t clsNm[256]; clsNm[0  ] = L'\0'; clsNm[255] = L'\0';
-  GetClassNameW(ctx.bestHwnd, clsNm, 255);
+  wchar_t clsNm[256]; clsNm[0]=L'\0'; clsNm[255]=L'\0'; GetClassNameW(ctx.bestHwnd, clsNm, 255);
 
   if        (clsNm[0]==L'#') {if (!wcscmp(clsNm,L"#32768"          )) return {WindowKind::ContextMenu, ctx.bestHwnd};
   } else if (clsNm[0]==L't') {if (!wcscmp(clsNm,L"tooltips_class32")) return {WindowKind::Tooltip    , ctx.bestHwnd};}
@@ -440,22 +346,18 @@ long WINAPI SetBorderParameters_Hook(void* pThis,
   HWND hwnd = NULL;
   WindowKind popupKind = CheckWindowCache(pThis, borderRect, &hwnd);
 
-  bool isDarkTheme = (g_isDarkTheme == 1);
-  bool isFocused = true;
-
-  if (hwnd && popupKind == WindowKind::Normal) {isFocused = (hwnd == GetForegroundWindow());}
   dwm_Col_Val effectiveColor = color;
 
   AcquireSRWLockShared(&g_CfgLock);
 
   borderCfgCat* cat = nullptr;
-  if (popupKind == WindowKind::ContextMenu) cat = &g_Cfg.contextMenu;
-  else if (popupKind == WindowKind::Tooltip) cat = &g_Cfg.tooltip;
+  if      (popupKind == WindowKind::ContextMenu) cat = &g_Cfg.contextMenu;
+  else if (popupKind == WindowKind::Tooltip    ) cat = &g_Cfg.tooltip    ;
   else if (color.a <= 0.001f) cat = &g_Cfg.maximized;
   else cat = &g_Cfg.normal;
-  if (cat->enabled) {
-    borderStateCol* stateColors = (cat->enableUnfocused && !isFocused) ? &cat->focused0 : &cat->focused;
-    effectiveColor = isDarkTheme ? stateColors->dark : stateColors->light;
+  if (cat->is_on) {
+    borderStateCol* stateColors = &cat->focused;
+    effectiveColor = stateColors->dark;
   }
 
   ReleaseSRWLockShared(&g_CfgLock);
@@ -463,28 +365,11 @@ long WINAPI SetBorderParameters_Hook(void* pThis,
   return SetBorderParameters_Orig(pThis, borderRect, cornerRadius, dpi, effectiveColor, borderStyle, shadowStyle);
 }
 
-#define LOAD_COLOR_STATE(prefix, state, out) \
-  { PCWSTR hexLight = Wh_GetStringSetting(prefix L"." state L"color"); \
-    out.light       = MakeColorFromHEX   (hexLight); Wh_FreeStringSetting(hexLight); \
-    PCWSTR hexDark  = Wh_GetStringSetting(prefix L"." state L"dark_color"); \
-    out.dark        = MakeColorFromHEX   (hexDark ); Wh_FreeStringSetting(hexDark ); \
-  }
-
-#define LOAD_CATEGORY_WITH_FOCUS(prefix, field, enable_key) \
-  newCfg.field.enabled         = Wh_GetIntSetting(prefix L"." enable_key     ) != 0; \
-  newCfg.field.enableUnfocused = Wh_GetIntSetting(prefix L".enable_unfocused") != 0; \
-  LOAD_COLOR_STATE(prefix, L""          , newCfg.field.focused ); \
-  LOAD_COLOR_STATE(prefix, L"unfocused_", newCfg.field.focused0)
-#define LOAD_CATEGORY_SIMPLE(    prefix, field, enable_key) \
-  newCfg.field.enabled         = Wh_GetIntSetting(prefix L"." enable_key) != 0; \
-  newCfg.field.enableUnfocused = false; \
-  LOAD_COLOR_STATE(prefix, L""          , newCfg.field.focused )
+#define LOAD_CATEGORY_SIMPLE(prefix, field, enable_key) \
+  newCfg.field.is_on = Wh_GetIntSetting(prefix L"." enable_key) != 0;
 
 void LoadCfg() { borderCfg newCfg;
-  LOAD_CATEGORY_WITH_FOCUS	(L"normal_window_border"   	, normal     	, L"enable_custom_border"	);
-  LOAD_CATEGORY_WITH_FOCUS	(L"maximized_window_border"	, maximized  	, L"show_custom_border"  	);
-  LOAD_CATEGORY_SIMPLE    	(L"context_menu_border"    	, contextMenu	, L"enable_custom_border"	);
-  LOAD_CATEGORY_SIMPLE    	(L"tooltip_border"         	, tooltip    	, L"enable_custom_border"	);
+  LOAD_CATEGORY_SIMPLE(L"context_menu_border", contextMenu, L"enable_custom_border");
   AcquireSRWLockExclusive(&g_CfgLock); g_Cfg = newCfg;
   ReleaseSRWLockExclusive(&g_CfgLock);
 }
