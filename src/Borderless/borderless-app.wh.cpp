@@ -45,8 +45,6 @@ HWND WINAPI CreateWindowExW_Hook(
   LPCWSTR lpClassName, LPCWSTR lpWindowName, /*?*/
   DWORD dwStyle  , int X,int Y, int nWidth,int nHeight,
   HWND hWndParent, HMENU hMenu, HINSTANCE hInstance,LPVOID lpParam) { /*?*/
-  WCHAR      wszClassName[256];
-  ZeroMemory(wszClassName,256);
 
   // ToDO: fails to remove WS_CAPTION 0x00C00000 unless we create a window and apply style after creation
     //??? is it because this is non-client area and requires handling DWM
@@ -55,13 +53,16 @@ HWND WINAPI CreateWindowExW_Hook(
   if ( ( ((ULONG_PTR)lpClassName & ~(ULONG_PTR)0xffff) != 0)
     && is_valid_class(lpClassName)
     ) {
-    GetClassNameW(hWndParent,wszClassName,256);
+    WCHAR      wszClassName[256];
+    ZeroMemory(wszClassName,256);
+    if (!GetClassNameW(hWndParent,wszClassName,256)) {wszClassName[0]=L'\0';};
     DWORD dwStyleP = GetWindowLongPtr(hWndParent, GWL_STYLE);
     DWORD ws_new = dwStyle & ~WS_CAPTION & ~WS_SIZEBOX; //~(WS_CAPTION | WS_SIZEBOX)
       // +: new = old |  wsΔ
       // -: new = old & ~wsΔ
       // ^: new = old ^  wsΔ
-    Wh_Log(L"newW: ‘%s’ ws=%x→%x wsEx=%x win_n=%s ¦ parent=%s wsPar=%s", lpClassName, dwStyle,ws_new,dwExStyle, lpWindowName, wszClassName,dwStyleP); //hWndParent
+    Wh_Log(L"newW: ‘%s’ ws=%x→%x wsEx=%x win_n=%s ¦ parent ‘%s’ ws=%x"
+      ,lpClassName, dwStyle,ws_new,dwExStyle, lpWindowName, wszClassName,dwStyleP); //hWndParent
     dwStyle = ws_new;
     HWND hWnd = CreateWindowExW_Orig(dwExStyle, lpClassName, lpWindowName,
       dwStyle, X,Y, nWidth,nHeight,
