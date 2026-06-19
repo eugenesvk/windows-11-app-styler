@@ -79,11 +79,11 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName, LPCWSTR l
     // TODO: issue: caption not removed
     ) {
     GetClassNameW(hWndParent, wszClassName, 256);
-    Wh_Log(L"pre: ws=%x wsEx=%x cls=%s cls_par=%s win_n=%s ", dwStyle, dwExStyle, lpClassName, wszClassName, lpWindowName);
+    // Wh_Log(L"pre: ws=%x wsEx=%x cls=%s cls_par=%s win_n=%s ", dwStyle, dwExStyle, lpClassName, wszClassName, lpWindowName);
     //dwStyle   &= ~WS_CAPTION & ~WS_SIZEBOX 	;//13565952 →      720896  0x   b0000
     //dwStyle   &= ~(WS_CAPTION | WS_SIZEBOX)	;//13565952 →      720896  0x   b0000
     dwStyle = NP_def_mod;
-    Wh_Log(L"pre: ws=%x wsEx=%x cls=%s cls_par=%s win_n=%s ", dwStyle, dwExStyle);
+    // Wh_Log(L"pre: ws=%x wsEx=%x cls=%s cls_par=%s win_n=%s ", dwStyle, dwExStyle);
     // DWORD dwStyleP = GetWindowLongPtr(hWndParent, GWL_STYLE);
     // Wh_Log(L"pos: parent dwStyleP=%x hWndParent=%d", dwStyleP, hWndParent);
   }
