@@ -111,28 +111,50 @@ SetWindowLongPtrW_t SetWindowLongPtrW_Orig;
 LONG_PTR WINAPI SetWindowLongPtrW_Hook(HWND hWnd, int nIndex, LONG_PTR dwNewLong) {
   if (!g_is_init) {return SetWindowLongPtrW_Orig(hWnd, nIndex, dwNewLong);}
 
-  if (nIndex == GWLP_WNDPROC) {
-    // GWLP_WNDPROC   	new address for           window procedure
-    // GWL_STYLE      	new                       window style
-    //                	!only 'Edit' of Notepad is captured this way, not the original Notepad main window
-    // GWL_EXSTYLE    	new extended              window style
-    // GWLP_HINSTANCE 	new application instance handle
-    // GWLP_HWNDPARENT	new owner for a top-level window
-    // GWLP_ID        	new identifier of child   window. Window cannot be a top-level window.
-    // GWLP_USERDATA  	user data associated with window. This data is intended for use by the application that created the window. Its value is initially zero.
+  // Debug
+  // WCHAR szCls   [256];
+  // // if (nIndex == GWL_STYLE) {
+  // if ( GetClassNameW(hWnd,szCls,256)
+  //   // && GetParent    (hWnd          )==NULL
+  //   // && GetWindow    (hWnd,GW_OWNER )==NULL
+  //   ) { // retrieved handle IDs specified window's owner window, if any
+  //   HWND hWndParent = GetParent(hWnd);
+  //   HWND hWndOwner  = GetWindow(hWnd,GW_OWNER);
+  //   DWORD WStyle    = GetWindowLongPtrW(hWnd,GWL_STYLE  );
+  //   Wh_Log(L"nInd=%d Cls=%s ws=%x replace=%x ID=%x parID=%x ownerID=%x", nIndex, szCls, WStyle, dwNewLong,hWnd, hWndParent, hWndOwner);
+  // // }
+  // }
+
+  // if (nIndex == -2) {
+    // GWLP_WNDPROC   	- 4	new address for           window procedure
+    // GWL_STYLE      	-16	new                       window style
+    //                	   	!only 'Edit' of Notepad is captured this way, not the original Notepad main window
+    // ???            	- 2	has 'Notepad', but unclear what it is, and also no effect, sometimes even fails to launch
+    // GWL_EXSTYLE    	-20	new extended              window style
+    // GWLP_HINSTANCE 	- 6	new application instance handle
+    // GWLP_HWNDPARENT	- 8	new owner for a top-level window
+    // GWLP_ID        	-12	new identifier of child   window. Window cannot be a top-level window.
+    // GWLP_USERDATA  	-21	user data associated with window. This data is intended for use by the application that created the window. Its value is initially zero.
+    // DWLP_MSGRESULT 	0  	return value of a message processed in the dialog box procedure
+    // DWLP_DLGPROC   	DWLP_MSGRESULT + sizeof(LRESULT) new pointer to the dialog box procedure
+    // DWLP_USER      	DWLP_DLGPROC   + sizeof(DLGPROC) new extra information that is private to the application, such as handles or pointers
     WCHAR szCls   [256];
-    WCHAR szClsPar[256];
+    // WCHAR szClsPar[256];
 
     // TODO: limit this to WIndow creation and adjustment, not subsequent calls so that you can overide the wtyl
     // style after it's created
     // if (GetClassNameW(hWnd,szCls,256) && wcscmp(szCls,L"PX_WINDOW_CLASS")==0) {
-    if ( GetClassNameW(hWnd,szCls,256)
+    if (GetClassNameW(hWnd,szCls,256)
+      && (wcscmp(szCls,L"Notepad"        )==0
+       || wcscmp(szCls,L"PX_WINDOW_CLASS")==0
+       || wcscmp(szCls,L"Edit"   )==0
+       )
       && GetParent    (hWnd          )==NULL
       && GetWindow    (hWnd,GW_OWNER )==NULL) { // retrieved handle IDs specified window's owner window, if any
       HWND hWndParent = GetParent(hWnd);
       HWND hWndOwner  = GetWindow(hWnd,GW_OWNER);
       DWORD WStyle    = GetWindowLongPtrW(hWnd,GWL_STYLE  );
-      Wh_Log(L"pre: Cls=%s ws=%x replace=%x ID=%x parID=%x ownerID=%x", szCls, WStyle, dwNewLong,hWnd, hWndParent, hWndOwner);
+      Wh_Log(L"pre: i=%d ‘%sʼ ws=%x replace=%x ID=%x parID=%x ownerID=%x", nIndex, szCls, WStyle, dwNewLong,hWnd, hWndParent, hWndOwner);
       DWORD WStyle_mod = WStyle & ~WS_CAPTION & ~WS_SIZEBOX;
       dwNewLong &= ~WS_CAPTION & ~WS_SIZEBOX;
       // if ((WStyle & WS_CAPTION)
@@ -141,7 +163,7 @@ LONG_PTR WINAPI SetWindowLongPtrW_Hook(HWND hWnd, int nIndex, LONG_PTR dwNewLong
         // SetWindowLongW(hWnd, GWL_STYLE, WStyle & ~WS_CAPTION & ~WS_SIZEBOX);
         // SetWindowPos  (hWnd, NULL, 0, 0, 0, 0,
         //   SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
-        Wh_Log(L"pos: ws=%x replace=%x winID=%d", WStyle_mod, dwNewLong, hWnd);
+        Wh_Log(L"pos: ws=%x replace=%x", WStyle_mod, dwNewLong);
       // }
     }
     // if (GetClassNameW(hWnd,szCls,256)
@@ -171,7 +193,7 @@ LONG_PTR WINAPI SetWindowLongPtrW_Hook(HWND hWnd, int nIndex, LONG_PTR dwNewLong
     //   // }
     //   dwNewLong &= ~WS_CAPTION & ~WS_SIZEBOX;
     // }
-  }
+  // }
   return SetWindowLongPtrW_Orig(hWnd, nIndex, dwNewLong);
 }
 
@@ -217,7 +239,7 @@ LONG_PTR WINAPI SetWindowLongPtrW_Hook(HWND hWnd, int nIndex, LONG_PTR dwNewLong
 
 BOOL Wh_ModInit(void) {
   Wh_SetFunctionHook((void*)CreateWindowExW  , (void*)CreateWindowExW_Hook  , (void**)&CreateWindowExW_Orig  );
-  // Wh_SetFunctionHook((void*)SetWindowLongPtrW, (void*)SetWindowLongPtrW_Hook, (void**)&SetWindowLongPtrW_Orig);
+  Wh_SetFunctionHook((void*)SetWindowLongPtrW, (void*)SetWindowLongPtrW_Hook, (void**)&SetWindowLongPtrW_Orig);
   // Wh_SetFunctionHook((void*)SetWindowLongW   , (void*)SetWindowLongW_Hook   , (void**)&SetWindowLongW_Orig);
   g_is_init = TRUE;
   return TRUE;
