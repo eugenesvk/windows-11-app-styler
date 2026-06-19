@@ -18,216 +18,114 @@
   // https://learn.microsoft.com/en-us/windows/win32/winmsg/window-styles
 
 // Global state
-// HWND g_hHostWnd = NULL;
 BOOL g_is_init = FALSE;
 
-using CreateWindowExW_t = decltype(&CreateWindowExW);
-CreateWindowExW_t CreateWindowExW_Orig;
-HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName, LPCWSTR lpWindowName,
-  DWORD dwStyle, int X,int Y, int nWidth,int nHeight, HWND hWndParent, HMENU hMenu, HINSTANCE hInstance,LPVOID lpParam) {
+BOOL is_valid_class(LPCWSTR lpClassName) {
+  return
+    (  wcscmp(lpClassName,L"Notepad"        )==0
+    || wcscmp(lpClassName,L"PX_WINDOW_CLASS")==0 //Sublime Text
+    );
+}
+BOOL is_valid_hWnd(HWND hWnd) { // work only with top-level windows of an app
+  return (
+    (  GetParent(hWnd          )==NULL
+    || GetWindow(hWnd,GW_OWNER )==NULL // retrieved handle IDs specified window's owner window, if any
+    )
+  );
+}
+
+// todo
+  // compare classes with user configured ones, not hardcoded
+  // add a check whether our styles exist before removal
+  // and whether they're missing before adding
+
+using CreateWindowExW_t = decltype(&CreateWindowExW);  CreateWindowExW_t CreateWindowExW_Orig;
+HWND WINAPI CreateWindowExW_Hook(
+  DWORD dwExStyle,
+  LPCWSTR lpClassName, LPCWSTR lpWindowName, /*?*/
+  DWORD dwStyle  , int X,int Y, int nWidth,int nHeight,
+  HWND hWndParent, HMENU hMenu, HINSTANCE hInstance,LPVOID lpParam) { /*?*/
   WCHAR      wszClassName[256];
   ZeroMemory(wszClassName,256);
 
-  // fails to remove WS_CAPTION 0x00C00000 unless we create a window and apply style after creation
+  // ToDO: fails to remove WS_CAPTION 0x00C00000 unless we create a window and apply style after creation
     //??? is it because this is non-client area and requires handling DWM
     //but removing WS_SIZEBOX works without this hack
-  // Classic Notepad
-  // if ( (((ULONG_PTR)lpClassName & ~(ULONG_PTR)0xffff) != 0)
-  //   &&      !wcscmp(lpClassName, L"Edit")
-  //   ) {
-  //   // GetClassNameW(hWndParent, wszClassName, 256);
-  //   // // if (!wcscmp(wszClassName, L"Notepad")) {dwStyle |= ~WS_SIZEBOX;dwStyle |= ~WS_CAPTION;}
-  //   // Wh_Log(L"CreateWindowExW: class=%s cls=%s win=%s", lpClassName, wszClassName, lpWindowName);
-  //   // // class=Edit cls=Notepad
-  //   // Wh_Log(L"pre: dwStyle=%d dwExStyle=%d", dwStyle, dwExStyle);
-  //   // if (!wcscmp(wszClassName, L"Notepad")) {dwStyle   &= ~WS_CAPTION;}
-  //   // if (!wcscmp(wszClassName, L"Notepad")) {dwExStyle |= WS_EX_CLIENTEDGE;}
-  //   // Wh_Log(L"pos: dwStyle=%d dwExStyle=%d", dwStyle, dwExStyle);
-  //   // DWORD dwStyleP = GetWindowLongPtr(hWndParent, GWL_STYLE);
-  //   // Wh_Log(L"pos: parent dwStyleP=%d", dwStyleP);
-  // }
-  // auto borderlessStyle = WS_SYSMENU | WS_MAXIMIZEBOX | WS_MINIMIZEBOX | WS_VISIBLE | WS_SIZEBOX | WS_TILEDWINDOW;
-  DWORD Notepad_def = WS_OVERLAPPED //+ 0✓
-    | WS_TABSTOP    	//
-    | WS_MAXIMIZEBOX	//+ 1
-    | WS_MINIMIZEBOX	//+ 2
-    | WS_GROUP      	//
-    | WS_THICKFRAME 	//+ 4
-    | WS_SYSMENU    	//+ 8
-    | WS_DLGFRAME   	//
-    | WS_BORDER     	//
-    | WS_CAPTION    	//✓
-    | WS_OVERLAPPEDWINDOW
-    | WS_CLIPSIBLINGS
-    | WS_VISIBLE // results in the initial pre-positioned window becoming visible
-    ; // 0x14cf0000
-  DWORD NP_def_mod;
-  NP_def_mod  = Notepad_def & ~WS_THICKFRAME & ~WS_CAPTION & ~WS_VISIBLE;
-  // 40b0000 ≝mod
-  if ( (((ULONG_PTR)lpClassName & ~(ULONG_PTR)0xffff) != 0)
-    &&     (!wcscmp(lpClassName,L"Notepad"        )
-    ||      !wcscmp(lpClassName,L"PX_WINDOW_CLASS")) //Sublime Text
-    ) { // ToDo: caption not removed
+  //dbg: if (((ULONG_PTR)lpClassName & ~(ULONG_PTR)0xffff) != 0) {Wh_Log(L"cls=%s", lpClassName);
+  if ( ( ((ULONG_PTR)lpClassName & ~(ULONG_PTR)0xffff) != 0)
+    && is_valid_class(lpClassName)
+    ) {
     GetClassNameW(hWndParent,wszClassName,256);
-    DWORD ws_new = dwStyle & ~WS_CAPTION & ~WS_SIZEBOX;
-    Wh_Log(L"‘%s’ ws=%x→%x wsEx=%x parent=%s win_n=%s", lpClassName, dwStyle,ws_new,dwExStyle,wszClassName, lpWindowName);
-    dwStyle &= ~WS_CAPTION & ~WS_SIZEBOX; //~(WS_CAPTION | WS_SIZEBOX)
-    // Wh_Log(L"pre: ws=%x wsEx=%x cls=%s cls_par=%s win_n=%s ", dwStyle, dwExStyle);
-    // DWORD dwStyleP = GetWindowLongPtr(hWndParent, GWL_STYLE);
-    // Wh_Log(L"pos: parent dwStyleP=%x hWndParent=%d", dwStyleP, hWndParent);
-  // } else if (((ULONG_PTR)lpClassName & ~(ULONG_PTR)0xffff) != 0) {
-    // Wh_Log(L"cls=%s", lpClassName);
-  }
-  // +: new = old |  wsΔ
-  // -: new = old & ~wsΔ
-  // ^: new = old ^  wsΔ
+    DWORD dwStyleP = GetWindowLongPtr(hWndParent, GWL_STYLE);
+    DWORD ws_new = dwStyle & ~WS_CAPTION & ~WS_SIZEBOX; //~(WS_CAPTION | WS_SIZEBOX)
+      // +: new = old |  wsΔ
+      // -: new = old & ~wsΔ
+      // ^: new = old ^  wsΔ
+    Wh_Log(L"newW: ‘%s’ ws=%x→%x wsEx=%x win_n=%s ¦ parent=%s wsPar=%s", lpClassName, dwStyle,ws_new,dwExStyle, lpWindowName, wszClassName,dwStyleP); //hWndParent
+    dwStyle = ws_new;
+    HWND hWnd = CreateWindowExW_Orig(dwExStyle, lpClassName, lpWindowName,
+      dwStyle, X,Y, nWidth,nHeight,
+      hWndParent, hMenu, hInstance, lpParam);
+    if (!is_valid_hWnd(hWnd)) {return hWnd;}
 
-  HWND hWnd = CreateWindowExW_Orig(dwExStyle, lpClassName, lpWindowName,
-    dwStyle, X,Y, nWidth,nHeight,
-    hWndParent, hMenu, hInstance, lpParam);
-  if ((((ULONG_PTR)lpClassName & ~(ULONG_PTR)0xffff) != 0)
-    && !wcscmp(lpClassName,L"Notepad")) {
-     // SetWindowLongPtrW(hWnd,GWL_STYLE,GetWindowLongPtrW(hWnd,GWL_STYLE) & ~WS_CAPTION & ~WS_SIZEBOX);
-    Wh_Log(L"pos win creation: dwStyle=%x dwExStyle=%x", dwStyle, dwExStyle);
-  }
+    RECT rcW_pre = {}; RECT rcC_pre = {};
+    BOOL got_rcW_pre = GetWindowRect(hWnd, &rcW_pre);
+    BOOL got_rcC_pre = GetClientRect(hWnd, &rcC_pre);
 
-  return hWnd;
+    // TODO:
+      // adjust position of the window after removing the chrome elements
+      // check if need to add/remove styles or they already exist
+    DWORD ws_fact   = GetWindowLongPtrW(hWnd,GWL_STYLE  );
+    DWORD wsEx_fact = GetWindowLongPtrW(hWnd,GWL_EXSTYLE);
+    ws_new = ws_fact & ~WS_CAPTION & ~WS_SIZEBOX; //~(WS_CAPTION | WS_SIZEBOX)
+    SetWindowLongPtrW(hWnd,GWL_STYLE,ws_new);
+    Wh_Log(L"setW: ws=%x→%x wsEx=%x→n/a", ws_fact, ws_new, wsEx_fact);
+
+    RECT rcW_pos = {}; RECT rcC_pos = {};
+    BOOL got_rcW_pos = GetWindowRect(hWnd, &rcW_pos);
+    BOOL got_rcC_pos = GetClientRect(hWnd, &rcC_pos);
+
+    if (got_rcW_pre && got_rcW_pos && got_rcC_pre && got_rcC_pos) {
+      // Wh_Log(L"✓ got window rect preW=%d posW=%d preC=%d posC=%d", got_rcW_pre,got_rcW_pos, got_rcC_pre,got_rcC_pos);
+      POINT pt_diffW_pre; POINT pt_diffW_pos;
+      pt_diffW_pre.x = rcW_pre.right  - rcW_pre.left;
+      pt_diffW_pos.x = rcW_pos.right  - rcW_pos.left;
+      pt_diffW_pre.y = rcW_pre.bottom - rcW_pre.top ;
+      pt_diffW_pos.y = rcW_pos.bottom - rcW_pos.top ;
+      POINT pt_diffC_pre; POINT pt_diffC_pos;
+      pt_diffC_pre.x = rcC_pre.right  - rcC_pre.left;
+      pt_diffC_pos.x = rcC_pos.right  - rcC_pos.left;
+      pt_diffC_pre.y = rcC_pre.bottom - rcC_pre.top ;
+      pt_diffC_pos.y = rcC_pos.bottom - rcC_pos.top ;
+
+      Wh_Log(L"moveW ←%d:%d →%d:%d  ↑%d:%d ↓%d:%d"
+        ,rcW_pre.left  , rcW_pos.left  , rcW_pre.right , rcW_pos.right
+        ,rcW_pre.top   , rcW_pos.top   , rcW_pre.bottom, rcW_pos.bottom
+      );
+      Wh_Log(L"Δx%d:%d Δy%d:%d (pre:pos, window)" // for some reason combining with ↑ bugs, prevents window from showing up
+        ,pt_diffW_pre.x, pt_diffW_pos.x
+        ,pt_diffW_pre.y, pt_diffW_pos.y
+      );
+      Wh_Log(L"moveW ←%d:%d →%d:%d  ↑%d:%d ↓%d:%d"
+        ,rcC_pre.left  , rcC_pos.left  , rcC_pre.right , rcC_pos.right
+        ,rcC_pre.top   , rcC_pos.top   , rcC_pre.bottom, rcC_pos.bottom
+      );
+      Wh_Log(L"Δx%d:%d Δy%d:%d (pre:pos, client)" // for some reason combining with ↑ bugs, prevents window from showing up
+        ,pt_diffC_pre.x, pt_diffC_pos.x
+        ,pt_diffC_pre.y, pt_diffC_pos.y
+      );
+      MoveWindow(hWnd,
+        rcW_pre.left, //X
+        rcW_pre.top , //Y
+        pt_diffW_pre.x, //nWidth
+        pt_diffW_pre.y, //nHeight
+        TRUE //repaint
+      );
+    } else {Wh_Log(L"✗ failed to get window rect preW=%d posW=%d preC=%d posC=%d", got_rcW_pre,got_rcW_pos, got_rcC_pre,got_rcC_pos);}
+
+    return hWnd;
+  } else {return CreateWindowExW_Orig(dwExStyle, lpClassName, lpWindowName, dwStyle, X,Y, nWidth,nHeight, hWndParent, hMenu, hInstance, lpParam);}
 }
-
-
-// TODO: for some reason changing a style here doesn't help, Notepad doesn't even call GWL_STYLE for the main window
-/*
-// Seems like creating a window without a style isn't enough, a style is re-set after creation?
-using SetWindowLongPtrW_t = decltype(&SetWindowLongPtrW);
-SetWindowLongPtrW_t SetWindowLongPtrW_Orig;
-LONG_PTR WINAPI SetWindowLongPtrW_Hook(HWND hWnd, int nIndex, LONG_PTR dwNewLong) {
-  if (!g_is_init) {return SetWindowLongPtrW_Orig(hWnd, nIndex, dwNewLong);}
-  // Debug
-  // WCHAR szCls   [256];
-  // // if (nIndex == GWL_STYLE) {
-  // if ( GetClassNameW(hWnd,szCls,256)
-  //   // && GetParent    (hWnd          )==NULL
-  //   // && GetWindow    (hWnd,GW_OWNER )==NULL
-  //   ) { // retrieved handle IDs specified window's owner window, if any
-  //   HWND hWndParent = GetParent(hWnd);
-  //   HWND hWndOwner  = GetWindow(hWnd,GW_OWNER);
-  //   DWORD WStyle    = GetWindowLongPtrW(hWnd,GWL_STYLE  );
-  //   Wh_Log(L"nInd=%d Cls=%s ws=%x replace=%x ID=%x parID=%x ownerID=%x", nIndex, szCls, WStyle, dwNewLong,hWnd, hWndParent, hWndOwner);
-  // // }
-  // }
-
-  // if (nIndex == GWL_STYLE) {
-    // GWLP_WNDPROC   	- 4	new address for           window procedure
-    // GWL_STYLE      	-16	new                       window style
-    //                	   	!only 'Edit' of Notepad is captured this way, not the original Notepad main window
-    // ???            	- 2	has 'Notepad', but unclear what it is, and also no effect, sometimes even fails to launch
-    // GWL_EXSTYLE    	-20	new extended              window style
-    // GWLP_HINSTANCE 	- 6	new application instance handle
-    // GWLP_HWNDPARENT	- 8	new owner for a top-level window
-    // GWLP_ID        	-12	new identifier of child   window. Window cannot be a top-level window.
-    // GWLP_USERDATA  	-21	user data associated with window. This data is intended for use by the application that created the window. Its value is initially zero.
-    // DWLP_MSGRESULT 	0  	return value of a message processed in the dialog box procedure
-    // DWLP_DLGPROC   	DWLP_MSGRESULT + sizeof(LRESULT) new pointer to the dialog box procedure
-    // DWLP_USER      	DWLP_DLGPROC   + sizeof(DLGPROC) new extra information that is private to the application, such as handles or pointers
-    WCHAR szCls   [256];
-    // WCHAR szClsPar[256];
-
-    // TODO: limit this to WIndow creation and adjustment, not subsequent calls so that you can overide the wtyl
-    // style after it's created
-    // if (GetClassNameW(hWnd,szCls,256) && wcscmp(szCls,L"PX_WINDOW_CLASS")==0) {
-    if (GetClassNameW(hWnd,szCls,256)
-      && (wcscmp(szCls,L"Notepad"        )==0
-       || wcscmp(szCls,L"PX_WINDOW_CLASS")==0
-       || wcscmp(szCls,L"Edit"   )==0
-       )
-      && GetParent    (hWnd          )==NULL
-      && GetWindow    (hWnd,GW_OWNER )==NULL) { // retrieved handle IDs specified window's owner window, if any
-      HWND hWndParent = GetParent(hWnd);
-      HWND hWndOwner  = GetWindow(hWnd,GW_OWNER);
-      DWORD WStyle    = GetWindowLongPtrW(hWnd,GWL_STYLE  );
-      Wh_Log(L"pre: i=%d ‘%sʼ ws=%x replace=%x ID=%x parID=%x ownerID=%x", nIndex, szCls, WStyle, dwNewLong,hWnd, hWndParent, hWndOwner);
-      DWORD WStyle_mod = WStyle & ~WS_CAPTION & ~WS_SIZEBOX;
-      dwNewLong &= ~WS_CAPTION & ~WS_SIZEBOX;
-      // if ((WStyle & WS_CAPTION)
-      //   ||(WStyle & WS_SIZEBOX)) {
-        // ↓↓↓ ∞ loop!!!
-        // SetWindowLongW(hWnd, GWL_STYLE, WStyle & ~WS_CAPTION & ~WS_SIZEBOX);
-        // SetWindowPos  (hWnd, NULL, 0, 0, 0, 0,
-        //   SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
-        Wh_Log(L"pos: ws=%x replace=%x", WStyle_mod, dwNewLong);
-      // }
-    }
-    // if (GetClassNameW(hWnd,szCls,256)
-    //   && (wcscmp(szCls,L"Notepad"        )==0
-    //    || wcscmp(szCls,L"PX_WINDOW_CLASS")==0
-    //    // || wcscmp(szCls,L"Edit"   )==0
-    //    )
-    //   && GetWindow(hWnd,GW_OWNER) == NULL // retrieved handle IDs specified window's owner window, if any
-    //   ) {
-    //   HWND hWndParent = GetParent(hWnd);
-    //   // if (hWndParent && GetClassNameW(hWndParent,szClsPar,256) && wcscmp(szClsPar,L"#32770")==0) {
-    //     DWORD WStyle    = GetWindowLongPtrW(hWnd, GWL_STYLE  );
-    //     DWORD WStyle_Ex = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
-    //     Wh_Log(L"pre: cls=%s ws=%x wsEx=%x wID=%d", szCls, WStyle, WStyle_Ex, hWnd);
-    //     if ((WStyle & WS_CAPTION)
-    //       ||(WStyle & WS_SIZEBOX)) {
-    //       SetWindowLongW(hWnd, GWL_STYLE, WStyle & ~WS_CAPTION & ~WS_SIZEBOX);
-    //       SetWindowPos  (hWnd, NULL, 0, 0, 0, 0,
-    //         SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
-    //       Wh_Log(L"pos: ws=%x winID=%d", WStyle, hWnd);
-    //     }
-    //     // if (!(WStyle_Ex & WS_EX_CLIENTEDGE)) {
-    //     //   SetWindowLongW(hWnd, GWL_EXSTYLE, WStyle_Ex | WS_EX_CLIENTEDGE);
-    //     //   SetWindowPos  (hWnd, NULL, 0, 0, 0, 0,
-    //     //     SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
-    //     // }
-    //   // }
-    //   dwNewLong &= ~WS_CAPTION & ~WS_SIZEBOX;
-    // }
-  // }
-  return SetWindowLongPtrW_Orig(hWnd, nIndex, dwNewLong);
-}
-*/
-
-// using SetWindowLongW_t = decltype(&SetWindowLongW);
-// SetWindowLongW_t SetWindowLongW_Orig;
-// LONG_PTR WINAPI SetWindowLongW_Hook(HWND hWnd, int nIndex, LONG_PTR dwNewLong) {
-//   if (nIndex == GWLP_WNDPROC) {
-//     WCHAR szCls   [256];
-//     WCHAR szClsPar[256];
-//     if (GetClassNameW(hWnd,szCls,256)) {
-//       HWND hWndParent = GetParent(hWnd);
-//       DWORD WStyle    = GetWindowLongPtrW(hWnd, GWL_STYLE  );
-//       Wh_Log(L"pre: szCls=%s ws=%x winID=%d parID=%d", szCls, WStyle, hWnd, hWndParent);
-//       DWORD WStyle_mod = WStyle & ~WS_CAPTION & ~WS_SIZEBOX;
-//       // if ((WStyle & WS_CAPTION)
-//       //   ||(WStyle & WS_SIZEBOX)) {
-//         SetWindowLongW(hWnd, GWL_STYLE, WStyle & ~WS_CAPTION & ~WS_SIZEBOX);
-//         SetWindowPos  (hWnd, NULL, 0, 0, 0, 0,
-//           SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
-//         Wh_Log(L"pos: ws=%x winID=%d", WStyle_mod, hWnd);
-//       // }
-//     }
-//     if (GetClassNameW(hWnd,szCls,256)
-//       && (wcscmp(szCls,L"Notepad")==0
-//        || wcscmp(szCls,L"Edit"   )==0)
-//       ) {
-//       HWND hWndParent = GetParent(hWnd);
-//       Wh_Log(L"pre: szCls=%s winID=%d", szCls, hWnd);
-//       // if (hWndParent && GetClassNameW(hWndParent,szClsPar,256) && wcscmp(szClsPar,L"#32770")==0) {
-//         DWORD WStyle    = GetWindowLongPtrW(hWnd, GWL_STYLE  );
-//         DWORD WStyle_Ex = GetWindowLongPtrW(hWnd, GWL_EXSTYLE);
-//         if ((WStyle & WS_CAPTION)
-//           ||(WStyle & WS_SIZEBOX)) {
-//           SetWindowLongW(hWnd, GWL_STYLE, WStyle & ~WS_CAPTION & ~WS_SIZEBOX);
-//           SetWindowPos  (hWnd, NULL, 0, 0, 0, 0,
-//             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
-//           Wh_Log(L"pos: ws=%x winID=%d", WStyle, hWnd);
-//         }
-//     }
-//   }
-//   return SetWindowLongW_Orig(hWnd, nIndex, dwNewLong);
-// }
 
 BOOL Wh_ModInit(void) {
   Wh_SetFunctionHook((void*)CreateWindowExW  , (void*)CreateWindowExW_Hook  , (void**)&CreateWindowExW_Orig  );
