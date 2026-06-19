@@ -54,16 +54,7 @@ HWND WINAPI CreateWindowExW_Hook(DWORD dwExStyle, LPCWSTR lpClassName, LPCWSTR l
     // WS_TILEDWINDOW (WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX) The window is an overlapped window. Same as the WS_OVERLAPPEDWINDOW
     // 0x00000000L WS_OVERLAPPED ≝ WS_TILED The window is an overlapped window. An overlapped window has a title bar and a border. Same as the WS_TILED style.
 
-    // 0x_4cf____ parent
-    // 0x__C_____L WS_CAPTION
-    // 0x_4______L WS_CLIPSIBLINGS
-    // 0x4_______L WS_CHILD
-    // 0x  cb0000
-    //     cf0000 →
-    //    40b0000
-    //    4cf0000 Notepad_test, but why caption if it doesn't have it???
   // auto borderlessStyle = WS_SYSMENU | WS_MAXIMIZEBOX | WS_MINIMIZEBOX | WS_VISIBLE | WS_SIZEBOX | WS_TILEDWINDOW;
-  // 282001408 0x10cf0000
   DWORD Notepad_def = WS_OVERLAPPED //+ 0✓
     | WS_TABSTOP    	//
     | WS_MAXIMIZEBOX	//+ 1
