@@ -213,8 +213,8 @@ HWND WINAPI CreateWindowExW_Hook(
 
     // todo: debug for DWM comparisons
     // ShowWindow(hWnd,SW_SHOW);
-    ShowWindow(hWnd,SW_SHOWNOACTIVATE);
-    print_win_rect_size(hWnd);
+    // ShowWindow(hWnd,SW_SHOWNOACTIVATE);
+    // print_win_rect_size(hWnd);
 
     return hWnd;
   } else {return CreateWindowExW_Orig(dwExStyle, lpClassName, lpWindowName, dwStyle, X,Y, nWidth,nHeight, hWndParent, hMenu, hInstance, lpParam);}
