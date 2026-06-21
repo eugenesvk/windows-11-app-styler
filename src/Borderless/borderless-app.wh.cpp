@@ -39,33 +39,34 @@ void print_win_rect_size(HWND hWnd) {
   RECT rc; int w; int h;
   if (!GetClientRect(hWnd,&rc)) {Wh_Log(L"✗ window rect Client");return;}
   w = rc.right - rc.left; h = rc.bottom - rc.top;
-  if (w <= 0 || h <= 0        ) {Wh_Log(L"✗ window size 🡘%d 🡙%d",w,h);return;}
-  Wh_Log(L"Client ←%d ↑%d →%d ↓%d ¦ 🡘%d 🡙%d (logic px)" ,rc.left,rc.top,rc.right,rc.bottom, w,h);
+  if (w <= 0 || h <= 0        ) {Wh_Log(L"✗ window size ↔%d ↕%d",w,h);return;}
+  Wh_Log(L"Client ←%d ↑%d →%d ↓%d ¦ ↔%d ↕%d (logic px)" ,rc.left,rc.top,rc.right,rc.bottom, w,h);
 
   if (!GetWindowRect(hWnd,&rc)) {Wh_Log(L"✗ window rect Win"  );return;}
   w = rc.right - rc.left; h = rc.bottom - rc.top;
-  if (w <= 0 || h <= 0        ) {Wh_Log(L"✗ window size 🡘%d 🡙%d",w,h);return;}
-  Wh_Log(L"Win    ←%d ↑%d →%d ↓%d ¦ 🡘%d 🡙%d (logic px)" ,rc.left,rc.top,rc.right,rc.bottom, w,h);
+  if (w <= 0 || h <= 0        ) {Wh_Log(L"✗ window size ↔%d ↕%d",w,h);return;}
+  Wh_Log(L"Win    ←%d ↑%d →%d ↓%d ¦ ↔%d ↕%d (logic px)" ,rc.left,rc.top,rc.right,rc.bottom, w,h);
 
   // `DWMWA_EXTENDED_FRAME_BOUNDS` → physical pixels
   // `GetWindowRect`               → virtual  pixels for DPI-unaware processes
   // → compare to detect whether the OS is virtualising coordinates for this window without `GetDpiForWindow`, which returns the DPI as seen by the calling process (96 when injected into a DPI-unaware app)
   // credit: center-new-windows mod
   bool  dwmAvailable = false;
-  RECT  rcF          = rc; //{0,0,0,0};
+  RECT  rcV          = {0,0,0,0};
   float dwmScaleX    = 1.0f;
-  // if (IsWindowVisible(hWnd) && SUCCEEDED(DwmGetWindowAttribute(hWnd,DWMWA_EXTENDED_FRAME_BOUNDS,&rcF,sizeof(rcF)))) {
-  if (SUCCEEDED(DwmGetWindowAttribute(hWnd,DWMWA_EXTENDED_FRAME_BOUNDS,&rcF,sizeof(rcF)))) {
+  // if (IsWindowVisible(hWnd) && SUCCEEDED(DwmGetWindowAttribute(hWnd,DWMWA_EXTENDED_FRAME_BOUNDS,&rcV,sizeof(rcV)))) {
+  if (SUCCEEDED(DwmGetWindowAttribute(hWnd,DWMWA_EXTENDED_FRAME_BOUNDS,&rcV,sizeof(rcV)))) {
     dwmAvailable = true;
-    const int wF = rcF.right - rcF.left; const int hF = rcF.bottom - rcF.top;
-    if (wF<= 0 || hF<= 0        ) {Wh_Log(L"✗ frame size 🡘%d 🡙%d",wF,hF);return;}
-    if (wF > 0 && w > 0) dwmScaleX = static_cast<float>(wF) / static_cast<float>(w);
-  Wh_Log(L"DWMExt ←%d ↑%d →%d ↓%d ¦ 🡘%d 🡙%d (Phys px, scale %f=%d/%d) vis=%d" ,rcF.left,rcF.top,rcF.right,rcF.bottom, wF,hF, dwmScaleX,wF,w, IsWindowVisible(hWnd));
+    const int wV = rcV.right - rcV.left; const int hV = rcV.bottom - rcV.top;
+    if (wV<= 0 || hV<= 0        ) {Wh_Log(L"✗ frame size ↔%d ↕%d",wV,hV);return;}
+    if (wV > 0 && w > 0) dwmScaleX = static_cast<float>(wV) / static_cast<float>(w);
+  Wh_Log(L"dwmVis ←%d ↑%d →%d ↓%d ¦ ↔%d ↕%d (Phys px, scale %f=%d/%d) vis=%d" ,rcV.left,rcV.top,rcV.right,rcV.bottom, wV,hV, dwmScaleX,wV,w, IsWindowVisible(hWnd));
+  Wh_Log(L"   V−W ←%d ↑%d →%d ↓%d ¦ ↔%d ↕%d" ,rcV.left-rc.left,rcV.top-rc.top,rcV.right-rc.right,rcV.bottom-rc.bottom, wV-w,hV-h);
     const bool hasScaling = (dwmScaleX > 1.01f);
       // ✗FAILS, for some reason shows logical pixels just like GetWindowRect
       // hasScaling: true when the OS is applying coordinate virtualisation. The DWM ratio is used only as a detection signal — it is slightly imprecise because the OS rounds virtual→physical per-pixel.
       // For the actual conversion we use GetDpiForSystem(), which returns the system-wide DPI setting (e.g. 120 for 125%, 144 for 150%) regardless of the calling process's DPI awareness. This gives an exact ratio.
-  } else {Wh_Log(L"DWMExt visibility %d id=%d", IsWindowVisible(hWnd),hWnd);}
+  } else {Wh_Log(L"dwmVis visibility %d id=%d", IsWindowVisible(hWnd),hWnd);}
 
   // Exact scale: GetDpiForSystem() / 96. ✗Only used when hasScaling is true
   float scaleX = 1.0f;
@@ -85,12 +86,12 @@ void print_win_rect_size(HWND hWnd) {
   }else                                                                                    	   {Wh_Log(L"sysDpi %f %f (✗unknown)"          	,sysDpi,scaleX);
   }
   // }
-  // this Win     ←0      ↑0    →230    ↓133 ¦  🡘230 🡙133 this
+  // this Win     ←0      ↑0    →230    ↓133 ¦  ↔230 ↕133 this
   // ahk  Screen:	x: 0 	y: 0 	w: 345	h: 200  ahk
   // ahk  Client:	x: 11	y: 75	w: 323	h: 114  ahk
-  //      Client ←0 ↑0 →208 ↓ 18 ¦ 🡘208 🡙 18 (logic px)
-  //      Win    ←0 ↑0 →230 ↓133 ¦ 🡘230 🡙133 (logic px)
-  //      DWMExt ←9 ↑0 →221 ↓124 ¦ 🡘212 🡙124 (Phys px, scale 0.921739=212/230)
+  //      Client ←0 ↑0 →208 ↓ 18 ¦ ↔208 ↕ 18 (logic px)
+  //      Win    ←0 ↑0 →230 ↓133 ¦ ↔230 ↕133 (logic px)
+  //      dwmVis ←9 ↑0 →221 ↓124 ¦ ↔212 ↕124 (Phys px, scale 0.921739=212/230)
   //      ↑?? why are these also logical if "DWM Extended Frame Bounds are not adjusted for DPI"
   //      (physical from window spy is 345 = 230*1.5)
   // PER_MONITOR_AWARE_V2
@@ -146,7 +147,7 @@ HWND WINAPI CreateWindowExW_Hook(
     RECT          rc_V0	= {0,0,0,0};
     const bool is_rc_V0	= SUCCEEDED(DwmGetWindowAttribute(hWnd,DWMWA_EXTENDED_FRAME_BOUNDS,&rc_V0,sizeof(rc_V0)));
     const int wV0  = rc_V0.right - rc_V0.left; const int hV0  = rc_V0.bottom - rc_V0.top;
-    Wh_Log(L"rc_V0 ←%d ↑%d →%d ↓%d ¦ ↔%d ↕%d", rc_V0.left, rc_V0.top, rc_V0.right, rc_V0.bottom, wV0, hV0);
+    Wh_Log(L"rc_V0  ←%d ↑%d →%d ↓%d ¦ ↔%d ↕%d", rc_V0.left, rc_V0.top, rc_V0.right, rc_V0.bottom, wV0, hV0);
 
     print_win_rect_size(hWnd);
     SetWindowLongPtrW(hWnd,GWL_STYLE,ws_new);
@@ -159,10 +160,11 @@ HWND WINAPI CreateWindowExW_Hook(
     RECT          rc_V1	= {0,0,0,0};
     const bool is_rc_V1	= SUCCEEDED(DwmGetWindowAttribute(hWnd,DWMWA_EXTENDED_FRAME_BOUNDS,&rc_V1,sizeof(rc_V1)));
     const int wV1  = rc_V1.right - rc_V1.left; const int hV1  = rc_V1.bottom - rc_V1.top;
-    Wh_Log(L"rc_V1 ←%d ↑%d →%d ↓%d ¦ ↔%d ↕%d", rc_V1.left, rc_V1.top, rc_V1.right, rc_V1.bottom, wV1, hV1);
+    Wh_Log(L"rc_V1  ←%d ↑%d →%d ↓%d ¦ ↔%d ↕%d", rc_V1.left, rc_V1.top, rc_V1.right, rc_V1.bottom, wV1, hV1);
     RECT rc_new = {0,0,0,0};
-    if        (is_rc_V0 && is_rc_V1) {is_repos=true; rc_new = rc_V0; Wh_Log(L"move using Visible rect");
-    } else if (is_rc_W0 && is_rc_W1) {is_repos=true; rc_new = rc_W0; Wh_Log(L"move using Visible+Invis rect (fallback)");
+    int mv_type = 1;
+    if        (is_rc_V0 && is_rc_V1) {is_repos=true; rc_new = rc_V0; mv_type = 1; //Wh_Log(L"move using Visible rect");
+    } else if (is_rc_W0 && is_rc_W1) {is_repos=true; rc_new = rc_W0; mv_type = 0; //Wh_Log(L"move using Visible+Invis rect (fallback)");
     }
     const int w_new = rc_new.right - rc_new.left; const int h_new  = rc_new.bottom - rc_new.top;
     if (is_repos) {
@@ -173,7 +175,7 @@ HWND WINAPI CreateWindowExW_Hook(
         h_new      	,//nHeight
         TRUE //repaint
       );
-      Wh_Log(L"moved Win: ←%d ↑%d ¦ ↔%d ↕%d", rc_new.left,rc_new.top, w_new,h_new);
+      Wh_Log(L"WinΔ   ←%d ↑%d         ¦ ↔%d ↕%d mv_vis_rect?=%d", rc_new.left,rc_new.top, w_new,h_new, mv_type);
     }
     // print_win_rect_size(hWnd);
 
