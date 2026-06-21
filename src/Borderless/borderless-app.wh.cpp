@@ -147,12 +147,12 @@ HWND WINAPI CreateWindowExW_Hook(
     RECT          rc_V0	= {0,0,0,0};
     const bool is_rc_V0	= SUCCEEDED(DwmGetWindowAttribute(hWnd,DWMWA_EXTENDED_FRAME_BOUNDS,&rc_V0,sizeof(rc_V0)));
     const int wV0  = rc_V0.right - rc_V0.left; const int hV0  = rc_V0.bottom - rc_V0.top;
-    Wh_Log(L"rc_V0  ←%d ↑%d →%d ↓%d ¦ ↔%d ↕%d", rc_V0.left, rc_V0.top, rc_V0.right, rc_V0.bottom, wV0, hV0);
+    // Wh_Log(L"rc_V0  ←%d ↑%d →%d ↓%d ¦ ↔%d ↕%d", rc_V0.left, rc_V0.top, rc_V0.right, rc_V0.bottom, wV0, hV0);
 
-    print_win_rect_size(hWnd);
+    print_win_rect_size(hWnd); //todo: del dbg
     SetWindowLongPtrW(hWnd,GWL_STYLE,ws_new);
     Wh_Log(L"setW: ws=%x→%x wsEx=%x→n/a", ws_fact, ws_new, wsEx_fact);
-    print_win_rect_size(hWnd);
+    print_win_rect_size(hWnd); //todo: del dbg
 
     RECT rc_W1={}; BOOL is_rc_W1=GetWindowRect(hWnd,&rc_W1); const int w1 =rc_W1.right - rc_W1.left; const int h1 =rc_W1.bottom - rc_W1.top;
     RECT rc_C1={}; BOOL is_rc_C1=GetClientRect(hWnd,&rc_C1); const int w1C=rc_C1.right - rc_C1.left; const int h1C=rc_C1.bottom - rc_C1.top;
@@ -160,7 +160,7 @@ HWND WINAPI CreateWindowExW_Hook(
     RECT          rc_V1	= {0,0,0,0};
     const bool is_rc_V1	= SUCCEEDED(DwmGetWindowAttribute(hWnd,DWMWA_EXTENDED_FRAME_BOUNDS,&rc_V1,sizeof(rc_V1)));
     const int wV1  = rc_V1.right - rc_V1.left; const int hV1  = rc_V1.bottom - rc_V1.top;
-    Wh_Log(L"rc_V1  ←%d ↑%d →%d ↓%d ¦ ↔%d ↕%d", rc_V1.left, rc_V1.top, rc_V1.right, rc_V1.bottom, wV1, hV1);
+    // Wh_Log(L"rc_V1  ←%d ↑%d →%d ↓%d ¦ ↔%d ↕%d", rc_V1.left, rc_V1.top, rc_V1.right, rc_V1.bottom, wV1, hV1);
     RECT rc_new = {0,0,0,0};
     int mv_type = 1;
     if        (is_rc_V0 && is_rc_V1) {is_repos=true; rc_new = rc_V0; mv_type = 1; //Wh_Log(L"move using Visible rect");
@@ -177,8 +177,9 @@ HWND WINAPI CreateWindowExW_Hook(
       );
       Wh_Log(L"WinΔ   ←%d ↑%d         ¦ ↔%d ↕%d mv_vis_rect?=%d", rc_new.left,rc_new.top, w_new,h_new, mv_type);
     }
-    // print_win_rect_size(hWnd);
+    print_win_rect_size(hWnd);
 
+    /*
     if (is_rc_W0 && is_rc_W1 && is_rc_C0 && is_rc_C1) {
       // Wh_Log(L"✓ got window rect preW=%d posW=%d preC=%d posC=%d", is_rc_W0,is_rc_W1, is_rc_C0,is_rc_C1);
       POINT	deltaW0; POINT deltaW1;
@@ -212,7 +213,7 @@ HWND WINAPI CreateWindowExW_Hook(
       //   TRUE //repaint
       // );
     } else {Wh_Log(L"✗ failed to get window rect preW=%d posW=%d preC=%d posC=%d", is_rc_W0,is_rc_W1, is_rc_C0,is_rc_C1);}
-
+    */
     // todo: debug for DWM comparisons
     // ShowWindow(hWnd,SW_SHOW);
     // ShowWindow(hWnd,SW_SHOWNOACTIVATE);
