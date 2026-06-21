@@ -167,6 +167,12 @@ HWND WINAPI CreateWindowExW_Hook(
     } else if (is_rc_W0 && is_rc_W1) {is_repos=true; rc_new = rc_W0; mv_type = 0; //Wh_Log(L"move using Visible+Invis rect (fallback)");
     }
     const int w_new = rc_new.right - rc_new.left; const int h_new  = rc_new.bottom - rc_new.top;
+    // todo:
+      // Notepad ignores x/y
+      // Sublime using rc_new gets it's +right+down offset which some apps use for multiple windows to avoid overlap (Notepad is better here)
+    // both slightly shift the window width due to visible border offset issues???
+      // Likely Notepad restores window position to the old coords, but using full borders, including invis
+      // Sublime position might only be due to +right+dow
     if (is_repos) {
       MoveWindow(hWnd,
         rc_new.left	,//X
