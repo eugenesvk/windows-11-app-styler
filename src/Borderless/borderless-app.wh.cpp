@@ -97,6 +97,37 @@ void print_win_rect_size(HWND hWnd) {
   // PER_MONITOR_AWARE_V2
 }
 
+void get_win_rect_size(HWND hWnd, POINT *lpptBdSz) {
+  // SM_CXBORDER    	px	Window border
+    //5  X          	  	↔ width                     ≝SM_CXEDGE for windows with the 3-D look
+    //6  Y          	  	↕ height                    ≝SM_CYEDGE for windows with the 3-D look
+  // SM_CXFIXEDFRAME	px	Frame around the perimeter of a window that has a caption but is not sizable
+    //7  X          	  	↕ height horizontal border  ≝SM_CXDLGFRAME
+    //8  Y          	  	↔ width  vertical   border  ≝SM_CYDLGFRAME
+  // SM_CXSIZEFRAME 	px	Sizing border around the perimeter of a window that can be resized
+    //32 X          	  	↔ width  horizontal border ≝SM_CXFRAME  (doc mistake, height of -horizontal?)
+    //33 Y          	  	↕ height vertical   border ≝SM_CYFRAME
+  // SM_CYCAPTION   	px	↕ height caption area
+    //4
+
+  UINT dpi = GetDpiForWindow(hWnd);
+  const int wszBd_x       	= GetSystemMetricsForDpi(SM_CXBORDER    ,dpi); const int wszBd_y       	= GetSystemMetricsForDpi(SM_CYBORDER    ,dpi);
+  const int wszFrame_Fix_x	= GetSystemMetricsForDpi(SM_CXFIXEDFRAME,dpi); const int wszFrame_Fix_y	= GetSystemMetricsForDpi(SM_CYFIXEDFRAME,dpi);
+  const int wszFrame_x    	= GetSystemMetricsForDpi(SM_CXSIZEFRAME ,dpi); const int wszFrame_y    	= GetSystemMetricsForDpi(SM_CYSIZEFRAME ,dpi);
+  const int wszTitle_y    	= GetSystemMetricsForDpi(SM_CYCAPTION ,dpi);
+
+  // , OffT   	:= {x: winSzFrame_Xpx*2,y:0, w:-winSzFrame_Xpx*4 ,h:-winSzFrame_Ypx*2}	; has Title , move → by 1×, + Width by 2× and Height by 1× BorderOffset
+  // , OffB   	:= {x:-winSzFrame_Xpx*2,y:0, w: winSzFrame_Xpx*4 ,h: winSzFrame_Ypx*2}	; Borderless, move ← by 1×, − Width by 2× and Height by 1× BorderOffset
+  // , bOffset	:= 10                                                                 	; Border width needed to adjust WinPos
+  // todo: remove ↑ and ↓log
+  Wh_Log(L"Window sizes: border=↔%d¦↕%d frame_fix=↔%d¦↕%d frame=↔%d¦↕%d title=↕%d dpi=%d"
+    ,wszBd_x,wszBd_y, wszFrame_Fix_x,wszFrame_Fix_y, wszFrame_x,wszFrame_y, wszTitle_y, dpi);
+  // nondpi border=↔1¦↕1 frame_fix=↔3¦↕3 frame=↔5¦↕5
+  //    dpi border=↔1¦↕1 frame_fix=↔3¦↕3 frame=↔5¦↕5 title=↕34 dpi=144
+  // todo: why are these the same?
+  lpptBdSz->x = wszFrame_x; lpptBdSz->y = wszFrame_y;
+}
+
 // todo
   // compare classes with user configured ones, not hardcoded
   // add a check whether our styles exist before removal
