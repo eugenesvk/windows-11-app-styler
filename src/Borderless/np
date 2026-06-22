@@ -1,0 +1,49 @@
+1 orig     (with full borders)
+Screen:	x: -9	y:  0	w: 354	h: 209
+Client:	x:  2	y: 75	w: 332	h: 123
+2 current  (with full borders)
+Screen:	x: -9	y:  0	w: 354	h: 209
+Client:	x:  2	y: 75	w: 332	h: 123
+original setwinpos is not matching anything →-6 ↑0 c→236 c↑139
+?? due to styling issues?
+
+2 current Windhawk with manually fixed x/y
+Screen:	x: -9	y: 0 	w: 345	h: 125
+Client:	x: -9	y: 30	w: 345	h:  95
+
+CreateWindowExW_Hook	newW: ‘Notepad’ ws=cf0000→b0000 wsEx=0 win_n= ¦ parent ‘’ ws=0
+SetWindowPos_Hook   	⭚SetWinPos: ‘Notepadʼ ws=4cb0000 →-6 ↑0 c→236 c↑139 ⚐1047 ¦ ID=320a68 parID=0 ownerID=0
+print_win_rect_size 	Client ←0 ↑0 →214 ↓24 ¦ ↔214 ↕24 (logic px)
+print_win_rect_size 	Win    ←-6 ↑0 →230 ↓139 ¦ ↔236 ↕139 (logic px)
+print_win_rect_size 	dwmVis ←-6 ↑0 →230 ↓139 ¦ ↔236 ↕139 (Phys px, scale 1.000000=236/236) vis=0
+print_win_rect_size 	   V−W ←0 ↑0 →0 ↓0 ¦ ↔0 ↕0
+print_win_rect_size 	Client ←0 ↑0 →214 ↓24 ¦ ↔214 ↕24 (logic px)
+print_win_rect_size 	Win    ←-6 ↑0 →230 ↓139 ¦ ↔236 ↕139 (logic px)
+print_win_rect_size 	dwmVis ←3 ↑0 →221 ↓130 ¦ ↔218 ↕130 (Phys px, scale 0.923729=218/236) vis=0
+print_win_rect_size 	   V−W ←9 ↑0 →-9 ↓-9 ¦ ↔-18 ↕-9
+CreateWindowExW_Hook	setW: ws=4cb0000→40b0000 wsEx=100→n/a
+print_win_rect_size 	Client ←0 ↑0 →214 ↓24 ¦ ↔214 ↕24 (logic px)
+print_win_rect_size 	Win    ←-6 ↑0 →230 ↓139 ¦ ↔236 ↕139 (logic px)
+print_win_rect_size 	dwmVis ←-6 ↑0 →230 ↓139 ¦ ↔236 ↕139 (Phys px, scale 1.000000=236/236) vis=0
+print_win_rect_size 	   V−W ←0 ↑0 →0 ↓0 ¦ ↔0 ↕0
+get_win_rect_size   	Window sizes: border=↔1¦↕1 frame_fix=↔3¦↕3 frame=↔5¦↕5 title=↕34 dpi=144
+CreateWindowExW_Hook	       ←3 Δ -41 = 50
+CreateWindowExW_Hook	       ↑0 Δ 45 = 150
+CreateWindowExW_Hook	       ↔221 Δ -4 = 214
+CreateWindowExW_Hook	       ↕130 Δ -47 = 83
+MoveWindow_Hook     	pre: ‘Notepadʼ ws=40b0000 →50 ↑150 ↔214 ↕83 ID=320a68 parID=0 ownerID=0
+CreateWindowExW_Hook	WinΔ   ←50 ↑150         ¦ ↔214 ↕83 mv_vis_rect?=1
+print_win_rect_size 	Client ←0 ↑0 →214 ↓24 ¦ ↔214 ↕24 (logic px)
+print_win_rect_size 	Win    ←50 ↑150 →264 ↓233 ¦ ↔214 ↕83 (logic px)
+print_win_rect_size 	dwmVis ←50 ↑150 →264 ↓233 ¦ ↔214 ↕83 (Phys px, scale 1.000000=214/214) vis=0
+print_win_rect_size 	   V−W ←0 ↑0 →0 ↓0 ¦ ↔0 ↕0
+ShowWindow_Hook     	⭚ShowW: ‘Notepadʼ ws=40b0000 Cmd=5 ID=320a68 parID=0 ownerID=0
+print_win_rect_size 	Client ←0 ↑0 →345 ↓95 ¦ ↔345 ↕95 (logic px)
+print_win_rect_size 	Win    ←-9 ↑0 →336 ↓125 ¦ ↔345 ↕125 (logic px)
+print_win_rect_size 	dwmVis ←-9 ↑0 →336 ↓125 ¦ ↔345 ↕125 (Phys px, scale 1.000000=345/345) vis=0
+print_win_rect_size 	   V−W ←0 ↑0 →0 ↓0 ¦ ↔0 ↕0
+SetWindowPos_Hook   	⭚SetWinPos: ‘Notepadʼ ws=140b0000 →0 ↑0 c→0 c↑0 ⚐55 ¦ ID=320a68 parID=0 ownerID=0
+print_win_rect_size 	Client ←0 ↑0 →345 ↓95 ¦ ↔345 ↕95 (logic px)
+print_win_rect_size 	Win    ←-9 ↑0 →336 ↓125 ¦ ↔345 ↕125 (logic px)
+print_win_rect_size 	dwmVis ←-9 ↑0 →336 ↓125 ¦ ↔345 ↕125 (Phys px, scale 1.000000=345/345) vis=1
+print_win_rect_size 	   V−W ←0 ↑0 →0 ↓0 ¦ ↔0 ↕0
