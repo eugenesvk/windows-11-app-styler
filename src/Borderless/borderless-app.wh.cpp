@@ -23,6 +23,8 @@
 BOOL g_is_init = FALSE;
 static thread_local bool g_inHook = false;
 
+// Show/setWinpos hooks still don't catch when Notepad size/pos is restored
+
 BOOL is_valid_class(LPCWSTR lpClassName) {
   return
     (  wcscmp(lpClassName,L"Notepad"        )==0
@@ -168,7 +170,7 @@ HWND WINAPI CreateWindowExW_Hook(
     RECT rc_W0 = {}; BOOL is_rc_W0 = GetWindowRect(hWnd,&rc_W0); const int w0  = rc_W0.right - rc_W0.left; const int h0  = rc_W0.bottom - rc_W0.top;
     RECT rc_C0 = {}; BOOL is_rc_C0 = GetClientRect(hWnd,&rc_C0); const int w0C = rc_C0.right - rc_C0.left; const int h0C = rc_C0.bottom - rc_C0.top;
     // TODO:
-      // adjust position of the window after removing the chrome elements
+      // adjust position of window after removing the chrome elements
       // check if need to add/remove styles or they already exist
     DWORD ws_fact   = GetWindowLongPtrW(hWnd,GWL_STYLE  );
     DWORD wsEx_fact = GetWindowLongPtrW(hWnd,GWL_EXSTYLE);
@@ -225,7 +227,7 @@ HWND WINAPI CreateWindowExW_Hook(
       // todo:
         // Notepad ignores x/y
         // Sublime using rc_new gets it's +right+down offset which some apps use for multiple windows to avoid overlap (Notepad is better here)
-      // both slightly shift the window width due to visible border offset issues???
+      // both slightly shift window width due to visible border offset issues???
         // Likely Notepad restores window position to the old coords, but using full borders, including invis
         // Sublime position might only be due to +right+dow
         // w_new- 4 ? is this thin    2✗2 left+right        border size
@@ -332,7 +334,7 @@ LONG_PTR WINAPI SetWindowLongPtrW_Hook(HWND hWnd, int nIndex, LONG_PTR dwNewLong
     // GWLP_HINSTANCE 	- 6	new application instance handle
     // GWLP_HWNDPARENT	- 8	new owner for a top-level window
     // GWLP_ID        	-12	new identifier of child   window. Window cannot be a top-level window.
-    // GWLP_USERDATA  	-21	user data associated with window. This data is intended for use by the application that created the window. Its value is initially zero.
+    // GWLP_USERDATA  	-21	user data associated with window. This data is intended for use by the application that created window. Its value is initially zero.
     // DWLP_MSGRESULT 	0  	return value of a message processed in the dialog box procedure
     // DWLP_DLGPROC   	DWLP_MSGRESULT + sizeof(LRESULT) new pointer to the dialog box procedure
     // DWLP_USER      	DWLP_DLGPROC   + sizeof(DLGPROC) new extra information that is private to the application, such as handles or pointers
@@ -413,6 +415,7 @@ BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) { // from center-new-window
     HWND hWndOwner  = GetWindow(hWnd,GW_OWNER);
     DWORD WStyle    = GetWindowLongPtrW(hWnd,GWL_STYLE  );
     Wh_Log(L"⭚ShowW: ‘%sʼ ws=%x Cmd=%d ID=%x parID=%x ownerID=%x", szCls,WStyle, nCmdShow, hWnd, hWndParent, hWndOwner);
+    print_win_rect_size(hWnd); //todo: del dbg
   }
 
   /*
@@ -551,10 +554,53 @@ call_original:
   return ShowWindow_Orig(hWnd, nCmdShow);
 }
 
+using SetWindowPos_t = decltype(&SetWindowPos);
+static SetWindowPos_t SetWindowPos_Orig = nullptr;
+BOOL WINAPI SetWindowPos_Hook(HWND hWnd, HWND hWndInsertAfter,
+  int X,int Y, int cx,int cy, UINT uFlags) {
+  if (!g_is_init) {return SetWindowPos_Orig(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);}
+  // if (g_inHook  ) {return SetWindowPos_Orig(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);}
+
+  WCHAR szCls   [256];
+  if (GetClassNameW(hWnd,szCls,256)
+    && (wcscmp(szCls,L"Notepad"        )==0
+     || wcscmp(szCls,L"PX_WINDOW_CLASS")==0
+     // || wcscmp(szCls,L"Edit"   )==0
+     )
+    && GetParent    (hWnd          )==NULL
+    && GetWindow    (hWnd,GW_OWNER )==NULL) { // retrieved handle IDs specified window's owner window, if any
+    HWND hWndParent = GetParent(hWnd);
+    HWND hWndOwner  = GetWindow(hWnd,GW_OWNER);
+    DWORD WStyle    = GetWindowLongPtrW(hWnd,GWL_STYLE  );
+    Wh_Log(L"⭚SetWinPos: ‘%sʼ ws=%x →%d ↑%d ↔%d ↕%d ⚐%x ¦ ID=%x parID=%x ownerID=%x", szCls,WStyle, X,Y, cx,cy, uFlags, hWnd, hWndParent, hWndOwner);
+    print_win_rect_size(hWnd); //todo: del dbg
+  }
+  return SetWindowPos_Orig(hWnd, hWndInsertAfter, X, Y, cx, cy, uFlags);
+}
+/*todo: print flags
+Name              	Val 	Meaning
+.                 	0xHx	.
+SWP_NOSIZE        	   1	Retains current size     (ignore cx cy           parameters)
+SWP_NOMOVE        	   2	Retains current position (ignore  X  Y           parameters)
+SWP_NOZORDER      	   4	Retains current Z order  (ignore hWndInsertAfter parameter )
+SWP_NOREDRAW      	   8	Does not redraw changes . If     set, no repainting of any kind occurs. This applies to the client area, the nonclient area (including the title bar and scroll bars), and any part of the parent window uncovered as a result of window being moved. When set, the application must explicitly invalidate or redraw any parts of window and parent window that need redrawing.
+SWP_NOACTIVATE    	  1 	Does not activate window. If not set, window is activated and moved to the top of either the topmost or non-topmost group (depending on the setting of the hWndInsertAfter parameter)
+SWP_DRAWFRAME     	  2 	Draws a frame (defined in window's class description) around window.
+SWP_FRAMECHANGED  	  2 	Applies new frame styles set using the SetWindowLong function. Sends a WM_NCCALCSIZE message to window, even if window's size is not being changed. If this flag is not specified, WM_NCCALCSIZE is sent only when window's size is being changed.
+SWP_SHOWWINDOW    	  4 	Display window
+SWP_HIDEWINDOW    	  8 	Hides   window
+SWP_NOCOPYBITS    	 1  	Discards the entire contents of the client area. If not specified, the valid contents of the client area are saved and copied back into the client area after window is sized or repositioned.
+SWP_NOOWNERZORDER 	 2  	Doesn't change the owner window's position in Z order. ≝SWP_NOREPOSITION
+SWP_NOSENDCHANGING	 4  	Prevent window from receiving the WM_WINDOWPOSCHANGING message.
+SWP_DEFERERASE    	2   	Prevent generation of the WM_SYNCPAINT message
+SWP_ASYNCWINDOWPOS	4   	If the calling thread and the thread that owns window are attached to different input queues, the system posts the request to the thread that owns window. This prevents the calling thread from blocking its execution while other threads process the request.
+*/
+
 BOOL Wh_ModInit(void) {
-  Wh_SetFunctionHook((void*)CreateWindowExW  , (void*)CreateWindowExW_Hook  , (void**)&CreateWindowExW_Orig  );
-  Wh_SetFunctionHook((void*)MoveWindow       , (void*)MoveWindow_Hook       , (void**)&MoveWindow_Orig);
-  Wh_SetFunctionHook((void*)ShowWindow       , (void*)ShowWindow_Hook       , (void**)&ShowWindow_Orig);
+  Wh_SetFunctionHook((void*)CreateWindowExW, (void*)CreateWindowExW_Hook, (void**)&CreateWindowExW_Orig);
+  Wh_SetFunctionHook((void*)MoveWindow     , (void*)MoveWindow_Hook     , (void**)&MoveWindow_Orig     );
+  Wh_SetFunctionHook((void*)ShowWindow     , (void*)ShowWindow_Hook     , (void**)&ShowWindow_Orig     );
+  Wh_SetFunctionHook((void*)SetWindowPos   , (void*)SetWindowPos_Hook   , (void**)&SetWindowPos_Orig   );
   // Wh_SetFunctionHook((void*)SetWindowLongPtrW, (void*)SetWindowLongPtrW_Hook, (void**)&SetWindowLongPtrW_Orig);
   // Wh_SetFunctionHook((void*)SetWindowLongW   , (void*)SetWindowLongW_Hook   , (void**)&SetWindowLongW_Orig);
   g_is_init = TRUE;
