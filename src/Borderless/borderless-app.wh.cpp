@@ -397,43 +397,60 @@ LONG_PTR WINAPI SetWindowLongPtrW_Hook(HWND hWnd, int nIndex, LONG_PTR dwNewLong
 
 using ShowWindow_t = decltype(&ShowWindow);
 static ShowWindow_t ShowWindow_Orig = nullptr;
-BOOL WINAPI ShowWindow_Hook(HWND hwnd, int nCmdShow) { // from center-new-windows
-  if (g_inHook) goto call_original;
+BOOL WINAPI ShowWindow_Hook(HWND hWnd, int nCmdShow) { // from center-new-windows
+  if (!g_is_init) {return ShowWindow_Orig(hWnd, nCmdShow);}
+  if (g_inHook  ) {return ShowWindow_Orig(hWnd, nCmdShow);}
 
+  WCHAR szCls   [256];
+  if (GetClassNameW(hWnd,szCls,256)
+    && (wcscmp(szCls,L"Notepad"        )==0
+     || wcscmp(szCls,L"PX_WINDOW_CLASS")==0
+     // || wcscmp(szCls,L"Edit"   )==0
+     )
+    && GetParent    (hWnd          )==NULL
+    && GetWindow    (hWnd,GW_OWNER )==NULL) { // retrieved handle IDs specified window's owner window, if any
+    HWND hWndParent = GetParent(hWnd);
+    HWND hWndOwner  = GetWindow(hWnd,GW_OWNER);
+    DWORD WStyle    = GetWindowLongPtrW(hWnd,GWL_STYLE  );
+    Wh_Log(L"⭚ShowW: ‘%sʼ ws=%x Cmd=%d ID=%x parID=%x ownerID=%x", szCls,WStyle, nCmdShow, hWnd, hWndParent, hWndOwner);
+  }
+
+  /*
   // ── UWP frame path ───────────────────────────────────────────────
-  if (!IsWindowVisible(hwnd) && IsAppFrame(hwnd) &&
+  if (!IsWindowVisible(hWnd) && IsAppFrame(hWnd) &&
     (nCmdShow == SW_SHOW           || nCmdShow == SW_SHOWNORMAL ||
      nCmdShow == SW_SHOWNOACTIVATE || nCmdShow == SW_SHOWDEFAULT))
   {
     bool uwpEnabled;
     {AcquireSRWLockShared(&g_srw); uwpEnabled = g_settings.centerUWP; ReleaseSRWLockShared(&g_srw);}
 
-    if (uwpEnabled && !UwpFindFrame(hwnd)) { g_inHook = true;
-      BOOL ret = ShowWindow_Orig(hwnd, nCmdShow);
+    if (uwpEnabled && !UwpFindFrame(hWnd)) { g_inHook = true;
+      BOOL ret = ShowWindow_Orig(hWnd, nCmdShow);
 
-      if (!UwpFindFrame(hwnd)) {
+      if (!UwpFindFrame(hWnd)) {
         RECT rc = {};
-        GetWindowRect(hwnd, &rc);
+        GetWindowRect(hWnd, &rc);
         int w = rc.right  - rc.left;
         int h = rc.bottom - rc.top;
 
         if ( w >= 200
           && h >= 200) {
-          if (!IsFrameMaximized(hwnd)) {
-            UwpTrackedFrame* tf = UwpAllocFrame(hwnd);
-            if (tf) CenterFrameUWP(hwnd, tf);
+          if (!IsFrameMaximized(hWnd)) {
+            UwpTrackedFrame* tf = UwpAllocFrame(hWnd);
+            if (tf) CenterFrameUWP(hWnd, tf);
           }
         } else {
-          SetTimer(hwnd, 0xCF01,  50, UwpCenterTimerProc);
-          SetTimer(hwnd, 0xCF02, 150, UwpCenterTimerProc);
-          SetTimer(hwnd, 0xCF03, 300, UwpCenterTimerProc);
-          SetTimer(hwnd, 0xCF04, 500, UwpCenterTimerProc);
+          SetTimer(hWnd, 0xCF01,  50, UwpCenterTimerProc);
+          SetTimer(hWnd, 0xCF02, 150, UwpCenterTimerProc);
+          SetTimer(hWnd, 0xCF03, 300, UwpCenterTimerProc);
+          SetTimer(hWnd, 0xCF04, 500, UwpCenterTimerProc);
         }
       }
       g_inHook = false;
       return ret;
     }
   }
+  */
 
   // ── Regular path: nCmdShow filter ─────────────────────────────────
   switch (nCmdShow) {
@@ -444,62 +461,65 @@ BOOL WINAPI ShowWindow_Hook(HWND hwnd, int nCmdShow) { // from center-new-window
       goto call_original;
   }
 
-  if (IsWindowVisible(hwnd)) goto call_original;
+  if (IsWindowVisible(hWnd)) goto call_original;
   { // ── Slow path ─────────────────────────────────────────────────────
+    /*
     Settings s = GetSettingsSnapshot();
     wchar_t dlgClass[256] = {};
-    GetClassNameW(hwnd, dlgClass, 256);
+    GetClassNameW(hWnd, dlgClass, 256);
 
     // ── Dialog path ───────────────────────────────────────────────
     if (s.centerDialogs &&
-      IsTopLevelDialogWindow(hwnd,    dlgClass) &&
-      !IsBlocklisted(        hwnd, s, dlgClass))
-    {HWND dlgOwner = GetWindow(hwnd, GW_OWNER);
+      IsTopLevelDialogWindow(hWnd,    dlgClass) &&
+      !IsBlocklisted(        hWnd, s, dlgClass))
+    {HWND dlgOwner = GetWindow(hWnd, GW_OWNER);
       if (dlgOwner) {
         wchar_t ownerClass[16] = {};
         GetClassNameW(dlgOwner, ownerClass, 16);
         if (wcscmp(ownerClass, L"#32770") == 0) goto call_original;
       }
       g_inHook = true;
-      BOOL result = ShowWindow_Orig(hwnd, nCmdShow);
-      CenterWindowWithGrace(hwnd);
+      BOOL result = ShowWindow_Orig(hWnd, nCmdShow);
+      CenterWindowWithGrace(hWnd);
       g_inHook = false;
       return result;
     }
+    */
 
+    /*
     // ── Regular window path ───────────────────────────────────────
-    if (ShouldHandleWindow(hwnd, s, dlgClass)) {
-      const bool alreadyCentered = GetProp(hwnd, reinterpret_cast<LPCWSTR>(g_centeredAtom)) != nullptr;
-      if       (!alreadyCentered)  SetProp(hwnd, reinterpret_cast<LPCWSTR>(g_centeredAtom), reinterpret_cast<HANDLE>(1));
+    if (ShouldHandleWindow(hWnd, s, dlgClass)) {
+      const bool alreadyCentered = GetProp(hWnd, reinterpret_cast<LPCWSTR>(g_centeredAtom)) != nullptr;
+      if       (!alreadyCentered)  SetProp(hWnd, reinterpret_cast<LPCWSTR>(g_centeredAtom), reinterpret_cast<HANDLE>(1));
 
       g_inHook = true;
 
       if (s.fadeTrickEnabled) {
-        DWORD origExStyle = static_cast<DWORD>(GetWindowLong(hwnd, GWL_EXSTYLE));
+        DWORD origExStyle = static_cast<DWORD>(GetWindowLong(hWnd, GWL_EXSTYLE));
         bool wasLayered = (origExStyle & WS_EX_LAYERED) != 0;
         BYTE origAlpha  = 255;
         bool fadeApplied = false;
 
         if (!wasLayered) {
-          SetWindowLong(hwnd, GWL_EXSTYLE, origExStyle | WS_EX_LAYERED);
-          SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
+          SetWindowLong(             hWnd, GWL_EXSTYLE, origExStyle | WS_EX_LAYERED);
+          SetLayeredWindowAttributes(hWnd, 0, 0, LWA_ALPHA);
           fadeApplied = true;
         } else {
           COLORREF key = 0; DWORD flags = 0;
-          if (GetLayeredWindowAttributes(hwnd, &key, &origAlpha, &flags)) {
-            SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
+          if (GetLayeredWindowAttributes(hWnd, &key, &origAlpha, &flags)) {
+            SetLayeredWindowAttributes(  hWnd, 0, 0, LWA_ALPHA);
             fadeApplied = true;
           }
         }
 
-        BOOL result = ShowWindow_Orig(hwnd, nCmdShow);
-        if (!alreadyCentered) {ResizeWindow(         hwnd, s);}
-        if (!alreadyCentered)	{CenterWindowWithGrace(hwnd   );
-        } else               	{CenterWindow(         hwnd   );}
+        BOOL result = ShowWindow_Orig(hWnd, nCmdShow);
+        if (!alreadyCentered) {ResizeWindow(         hWnd, s);}
+        if (!alreadyCentered)	{CenterWindowWithGrace(hWnd   );
+        } else               	{CenterWindow(         hWnd   );}
 
         if (fadeApplied) {
           auto* d = new (std::nothrow) FadeRestoreData{
-            hwnd, origExStyle, origAlpha,
+            hWnd, origExStyle, origAlpha,
             static_cast<DWORD>(s.fadeDelayMs)
           };
           if (d) {
@@ -507,27 +527,28 @@ BOOL WINAPI ShowWindow_Hook(HWND hwnd, int nCmdShow) { // from center-new-window
               FadeRestoreThread, d, 0, nullptr);
             if (thread) CloseHandle(thread);
             else {
-              if (wasLayered) SetLayeredWindowAttributes(hwnd, 0, origAlpha, LWA_ALPHA);
-              else SetWindowLong(hwnd, GWL_EXSTYLE, origExStyle);
+              if (wasLayered) SetLayeredWindowAttributes(hWnd, 0, origAlpha, LWA_ALPHA);
+              else SetWindowLong(hWnd, GWL_EXSTYLE, origExStyle);
               delete d;
             }
           } else {
-            if (wasLayered) SetLayeredWindowAttributes(hwnd, 0, origAlpha, LWA_ALPHA);
-            else SetWindowLong(hwnd, GWL_EXSTYLE, origExStyle);
+            if (wasLayered) SetLayeredWindowAttributes(hWnd, 0, origAlpha, LWA_ALPHA);
+            else SetWindowLong(hWnd, GWL_EXSTYLE, origExStyle);
           }
         }
         g_inHook = false;
         return result;
       } else {
-        if (!alreadyCentered)  ResizeWindow(         hwnd, s);
-        if (!alreadyCentered)	{CenterWindowWithGrace(hwnd   );
-        } else               	{CenterWindow(         hwnd   );}
+        if (!alreadyCentered)  ResizeWindow(         hWnd, s);
+        if (!alreadyCentered)	{CenterWindowWithGrace(hWnd   );
+        } else               	{CenterWindow(         hWnd   );}
         g_inHook = false;
       }
     }
+    */
   }
 call_original:
-  return ShowWindow_Orig(hwnd, nCmdShow);
+  return ShowWindow_Orig(hWnd, nCmdShow);
 }
 
 BOOL Wh_ModInit(void) {
