@@ -5,7 +5,7 @@ Client:	x:  2	y: 75	w: 332	h: 123
 Screen:	x: -9	y:  0	w: 354	h: 209
 Client:	x:  2	y: 75	w: 332	h: 123
 original setwinpos is not matching anything →-6 ↑0 c→236 c↑139
-?? due to styling issues?
+?? due to styling issues? cf0000→b0000 but 4cb0000 on creation, so C isn't removed, only F→B
 
 2 current Windhawk with manually fixed x/y
 Screen:	x: -9	y: 0 	w: 345	h: 125
