@@ -197,22 +197,41 @@ HWND WINAPI CreateWindowExW_Hook(
     if        (is_rc_V0 && is_rc_V1) {is_repos=true; rc_new = rc_V0; mv_type = 1; //Wh_Log(L"move using Visible rect");
     } else if (is_rc_W0 && is_rc_W1) {is_repos=true; rc_new = rc_W0; mv_type = 0; //Wh_Log(L"move using Visible+Invis rect (fallback)");
     }
-    const int w_new = rc_new.right - rc_new.left; const int h_new  = rc_new.bottom - rc_new.top;
-    // todo:
-      // Notepad ignores x/y
-      // Sublime using rc_new gets it's +right+down offset which some apps use for multiple windows to avoid overlap (Notepad is better here)
-    // both slightly shift the window width due to visible border offset issues???
-      // Likely Notepad restores window position to the old coords, but using full borders, including invis
-      // Sublime position might only be due to +right+dow
     if (is_repos) {
-      MoveWindow(hWnd,
-        rc_new.left	,//X
-        rc_new.top 	,//Y
-        w_new      	,//nWidth
-        h_new      	,//nHeight
-        TRUE //repaint
-      );
-      Wh_Log(L"WinΔ   ←%d ↑%d         ¦ ↔%d ↕%d mv_vis_rect?=%d", rc_new.left,rc_new.top, w_new,h_new, mv_type);
+      POINT ptBdSz;
+      POINT *lpptBdSz = &ptBdSz;
+      get_win_rect_size(hWnd, lpptBdSz);
+      // OffT := {x: winSzFrame_Xpx*2,y:0, w:-winSzFrame_Xpx*4 ,h:-winSzFrame_Ypx*2}	; has Title , move → by 1×, + Width by 2× and Height by 1× BorderOffset
+      // border=↔1¦↕1 frame_fix=↔3¦↕3 frame=↔5¦↕5 title=↕34 dpi=144
+      //Offsets x y w h
+      // RECT off_subl = {4,0,-4,-47}; // guess, there is no universal logic since apps can "restore" their window positions, e.g., "stagger" new windows a bit, thus messing up initial resizing in this hook
+      UINT dpi = GetDpiForWindow(hWnd); const int h_title = GetSystemMetricsForDpi(SM_CYCAPTION,dpi);
+      RECT off_subl = {(ptBdSz.x-1)-45, 45
+        ,-                                (ptBdSz.x-1)
+        ,-static_cast<LONG>(1.5*h_title - (ptBdSz.x-1))};
+      const int x_new = rc_new.left                 + off_subl.left  ;//+ 1*(ptBdSz.x-1);
+      const int y_new = rc_new.top                  + off_subl.top   ;//- 0;
+      const int w_new	= rc_new.right  - rc_new.left + off_subl.right ;//- 1*(ptBdSz.x-1);
+      const int h_new	= rc_new.bottom - rc_new.top  + off_subl.bottom;//- 1*(ptBdSz.y-1) - 1.5*h_title;
+      Wh_Log(L"       ←%d Δ %d = %d", rc_new.left  , off_subl.left  , x_new);
+      Wh_Log(L"       ↑%d Δ %d = %d", rc_new.top   , off_subl.top   , y_new);
+      Wh_Log(L"       ↔%d Δ %d = %d", rc_new.right , off_subl.right , w_new);
+      Wh_Log(L"       ↕%d Δ %d = %d", rc_new.bottom, off_subl.bottom, h_new);
+      // Wh_Log(L"       ←%d       + 1*%dx = %d", rc_new.left  ,              ptBdSz.x, x_new);
+      // Wh_Log(L"       ↑%d       + 1*%dx = %d", rc_new.left  ,              ptBdSz.x, x_new);
+      // Wh_Log(L"      ↔→%d - ←%d - 1*%dx = %d", rc_new.right , rc_new.left, ptBdSz.x, w_new);
+      // Wh_Log(L"      ↕↓%d - ↑%d - 1*%dy - ↕1.5*%dT = %d", rc_new.bottom, rc_new.top , ptBdSz.y, h_title, h_new);
+      // todo:
+        // Notepad ignores x/y
+        // Sublime using rc_new gets it's +right+down offset which some apps use for multiple windows to avoid overlap (Notepad is better here)
+      // both slightly shift the window width due to visible border offset issues???
+        // Likely Notepad restores window position to the old coords, but using full borders, including invis
+        // Sublime position might only be due to +right+dow
+        // w_new- 4 ? is this thin    2✗2 left+right        border size
+        // h_new-47 ? is this caption+1✗2            bottom border size  (top part of caption? or ✗2)
+          // 47-34=13
+      MoveWindow(hWnd, x_new,y_new, w_new,h_new, TRUE); //repaint
+      Wh_Log(L"WinΔ   ←%d ↑%d         ¦ ↔%d ↕%d mv_vis_rect?=%d", x_new,y_new, w_new,h_new, mv_type);
     }
     print_win_rect_size(hWnd);
 
