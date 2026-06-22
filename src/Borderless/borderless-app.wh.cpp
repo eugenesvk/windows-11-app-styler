@@ -279,8 +279,32 @@ HWND WINAPI CreateWindowExW_Hook(
   } else {return CreateWindowExW_Orig(dwExStyle, lpClassName, lpWindowName, dwStyle, X,Y, nWidth,nHeight, hWndParent, hMenu, hInstance, lpParam);}
 }
 
+
+using MoveWindow_t = decltype(&MoveWindow);
+MoveWindow_t MoveWindow_Orig;
+BOOL WINAPI MoveWindow_Hook(HWND hWnd,
+  int X     , int Y      ,
+  int nWidth, int nHeight,
+  BOOL bRepaint) {
+  if (!g_is_init) {return MoveWindow_Orig(hWnd, X,Y, nWidth,nHeight, bRepaint);}
+  WCHAR szCls   [256];
+  if (GetClassNameW(hWnd,szCls,256)
+    && (wcscmp(szCls,L"Notepad"        )==0
+     || wcscmp(szCls,L"PX_WINDOW_CLASS")==0
+     // || wcscmp(szCls,L"Edit"   )==0
+     )
+    && GetParent    (hWnd          )==NULL
+    && GetWindow    (hWnd,GW_OWNER )==NULL) { // retrieved handle IDs specified window's owner window, if any
+    HWND hWndParent = GetParent(hWnd);
+    HWND hWndOwner  = GetWindow(hWnd,GW_OWNER);
+    DWORD WStyle    = GetWindowLongPtrW(hWnd,GWL_STYLE  );
+    Wh_Log(L"pre: ‘%sʼ ws=%x →%d ↑%d ↔%d ↕%d ID=%x parID=%x ownerID=%x", szCls,WStyle, X,Y, nWidth,nHeight, hWnd, hWndParent, hWndOwner);
+  }
+  return MoveWindow_Orig(hWnd, X,Y, nWidth,nHeight, bRepaint);
+}
 BOOL Wh_ModInit(void) {
   Wh_SetFunctionHook((void*)CreateWindowExW  , (void*)CreateWindowExW_Hook  , (void**)&CreateWindowExW_Orig  );
+  Wh_SetFunctionHook((void*)MoveWindow       , (void*)MoveWindow_Hook       , (void**)&MoveWindow_Orig);
   // Wh_SetFunctionHook((void*)SetWindowLongPtrW, (void*)SetWindowLongPtrW_Hook, (void**)&SetWindowLongPtrW_Orig);
   // Wh_SetFunctionHook((void*)SetWindowLongW   , (void*)SetWindowLongW_Hook   , (void**)&SetWindowLongW_Orig);
   g_is_init = TRUE;
