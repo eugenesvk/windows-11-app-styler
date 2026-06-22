@@ -21,6 +21,7 @@
 
 // Global state
 BOOL g_is_init = FALSE;
+static thread_local bool g_inHook = false;
 
 BOOL is_valid_class(LPCWSTR lpClassName) {
   return
@@ -394,9 +395,145 @@ LONG_PTR WINAPI SetWindowLongPtrW_Hook(HWND hWnd, int nIndex, LONG_PTR dwNewLong
   return SetWindowLongPtrW_Orig(hWnd, nIndex, dwNewLong);
 }
 
+using ShowWindow_t = decltype(&ShowWindow);
+static ShowWindow_t ShowWindow_Orig = nullptr;
+BOOL WINAPI ShowWindow_Hook(HWND hwnd, int nCmdShow) { // from center-new-windows
+  if (g_inHook) goto call_original;
+
+  // ── UWP frame path ───────────────────────────────────────────────
+  if (!IsWindowVisible(hwnd) && IsAppFrame(hwnd) &&
+    (nCmdShow == SW_SHOW           || nCmdShow == SW_SHOWNORMAL ||
+     nCmdShow == SW_SHOWNOACTIVATE || nCmdShow == SW_SHOWDEFAULT))
+  {
+    bool uwpEnabled;
+    {AcquireSRWLockShared(&g_srw); uwpEnabled = g_settings.centerUWP; ReleaseSRWLockShared(&g_srw);}
+
+    if (uwpEnabled && !UwpFindFrame(hwnd)) { g_inHook = true;
+      BOOL ret = ShowWindow_Orig(hwnd, nCmdShow);
+
+      if (!UwpFindFrame(hwnd)) {
+        RECT rc = {};
+        GetWindowRect(hwnd, &rc);
+        int w = rc.right  - rc.left;
+        int h = rc.bottom - rc.top;
+
+        if ( w >= 200
+          && h >= 200) {
+          if (!IsFrameMaximized(hwnd)) {
+            UwpTrackedFrame* tf = UwpAllocFrame(hwnd);
+            if (tf) CenterFrameUWP(hwnd, tf);
+          }
+        } else {
+          SetTimer(hwnd, 0xCF01,  50, UwpCenterTimerProc);
+          SetTimer(hwnd, 0xCF02, 150, UwpCenterTimerProc);
+          SetTimer(hwnd, 0xCF03, 300, UwpCenterTimerProc);
+          SetTimer(hwnd, 0xCF04, 500, UwpCenterTimerProc);
+        }
+      }
+      g_inHook = false;
+      return ret;
+    }
+  }
+
+  // ── Regular path: nCmdShow filter ─────────────────────────────────
+  switch (nCmdShow) {
+    case SW_SHOW  : case SW_SHOWNORMAL: case SW_SHOWDEFAULT:
+    case SW_SHOWNA: case SW_RESTORE:
+      break;
+    default:
+      goto call_original;
+  }
+
+  if (IsWindowVisible(hwnd)) goto call_original;
+  { // ── Slow path ─────────────────────────────────────────────────────
+    Settings s = GetSettingsSnapshot();
+    wchar_t dlgClass[256] = {};
+    GetClassNameW(hwnd, dlgClass, 256);
+
+    // ── Dialog path ───────────────────────────────────────────────
+    if (s.centerDialogs &&
+      IsTopLevelDialogWindow(hwnd,    dlgClass) &&
+      !IsBlocklisted(        hwnd, s, dlgClass))
+    {HWND dlgOwner = GetWindow(hwnd, GW_OWNER);
+      if (dlgOwner) {
+        wchar_t ownerClass[16] = {};
+        GetClassNameW(dlgOwner, ownerClass, 16);
+        if (wcscmp(ownerClass, L"#32770") == 0) goto call_original;
+      }
+      g_inHook = true;
+      BOOL result = ShowWindow_Orig(hwnd, nCmdShow);
+      CenterWindowWithGrace(hwnd);
+      g_inHook = false;
+      return result;
+    }
+
+    // ── Regular window path ───────────────────────────────────────
+    if (ShouldHandleWindow(hwnd, s, dlgClass)) {
+      const bool alreadyCentered = GetProp(hwnd, reinterpret_cast<LPCWSTR>(g_centeredAtom)) != nullptr;
+      if       (!alreadyCentered)  SetProp(hwnd, reinterpret_cast<LPCWSTR>(g_centeredAtom), reinterpret_cast<HANDLE>(1));
+
+      g_inHook = true;
+
+      if (s.fadeTrickEnabled) {
+        DWORD origExStyle = static_cast<DWORD>(GetWindowLong(hwnd, GWL_EXSTYLE));
+        bool wasLayered = (origExStyle & WS_EX_LAYERED) != 0;
+        BYTE origAlpha  = 255;
+        bool fadeApplied = false;
+
+        if (!wasLayered) {
+          SetWindowLong(hwnd, GWL_EXSTYLE, origExStyle | WS_EX_LAYERED);
+          SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
+          fadeApplied = true;
+        } else {
+          COLORREF key = 0; DWORD flags = 0;
+          if (GetLayeredWindowAttributes(hwnd, &key, &origAlpha, &flags)) {
+            SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA);
+            fadeApplied = true;
+          }
+        }
+
+        BOOL result = ShowWindow_Orig(hwnd, nCmdShow);
+        if (!alreadyCentered) {ResizeWindow(         hwnd, s);}
+        if (!alreadyCentered)	{CenterWindowWithGrace(hwnd   );
+        } else               	{CenterWindow(         hwnd   );}
+
+        if (fadeApplied) {
+          auto* d = new (std::nothrow) FadeRestoreData{
+            hwnd, origExStyle, origAlpha,
+            static_cast<DWORD>(s.fadeDelayMs)
+          };
+          if (d) {
+            HANDLE thread = CreateThread(nullptr, 0,
+              FadeRestoreThread, d, 0, nullptr);
+            if (thread) CloseHandle(thread);
+            else {
+              if (wasLayered) SetLayeredWindowAttributes(hwnd, 0, origAlpha, LWA_ALPHA);
+              else SetWindowLong(hwnd, GWL_EXSTYLE, origExStyle);
+              delete d;
+            }
+          } else {
+            if (wasLayered) SetLayeredWindowAttributes(hwnd, 0, origAlpha, LWA_ALPHA);
+            else SetWindowLong(hwnd, GWL_EXSTYLE, origExStyle);
+          }
+        }
+        g_inHook = false;
+        return result;
+      } else {
+        if (!alreadyCentered)  ResizeWindow(         hwnd, s);
+        if (!alreadyCentered)	{CenterWindowWithGrace(hwnd   );
+        } else               	{CenterWindow(         hwnd   );}
+        g_inHook = false;
+      }
+    }
+  }
+call_original:
+  return ShowWindow_Orig(hwnd, nCmdShow);
+}
+
 BOOL Wh_ModInit(void) {
   Wh_SetFunctionHook((void*)CreateWindowExW  , (void*)CreateWindowExW_Hook  , (void**)&CreateWindowExW_Orig  );
   Wh_SetFunctionHook((void*)MoveWindow       , (void*)MoveWindow_Hook       , (void**)&MoveWindow_Orig);
+  Wh_SetFunctionHook((void*)ShowWindow       , (void*)ShowWindow_Hook       , (void**)&ShowWindow_Orig);
   // Wh_SetFunctionHook((void*)SetWindowLongPtrW, (void*)SetWindowLongPtrW_Hook, (void**)&SetWindowLongPtrW_Orig);
   // Wh_SetFunctionHook((void*)SetWindowLongW   , (void*)SetWindowLongW_Hook   , (void**)&SetWindowLongW_Orig);
   g_is_init = TRUE;
